@@ -17,7 +17,6 @@
       color: #ffffff;
     }
 
-    /* ?obs 付与時のスタイル（背景完全透過＆コントロールパネル非表示） */
     body.obs-mode {
       background-color: transparent !important;
       overflow: hidden;
@@ -26,7 +25,7 @@
       display: none !important;
     }
 
-    /* オーバーレイ全体（枠線・背景なし） */
+    /* OBS表示用オーバーレイ（画像・名前・数字以外は完全透過） */
     #overlay-container {
       display: flex;
       justify-content: center;
@@ -45,7 +44,6 @@
       background: transparent;
     }
 
-    /* 選手1人分の行（背景・枠線すべてなし） */
     .player-row {
       display: flex;
       align-items: center;
@@ -55,12 +53,10 @@
       border: none;
     }
 
-    /* 右チームは左右反転レイアウト */
     .right-team .player-row {
       flex-direction: row-reverse;
     }
 
-    /* キャラ画像の切り抜き枠（はみ出し防止・枠線なし） */
     .agent-icon-wrap {
       width: 48px;
       height: 48px;
@@ -71,7 +67,6 @@
       border: none;
     }
 
-    /* キャラ画像（立ち絵から顔の部分だけを拡大表示） */
     .agent-icon {
       width: 100%;
       height: 100%;
@@ -83,7 +78,6 @@
       border: none;
     }
 
-    /* 選手名 */
     .player-name {
       flex: 1;
       font-size: 20px;
@@ -100,7 +94,6 @@
       text-align: right;
     }
 
-    /* K/D/A 数字部分 */
     .kda-box {
       font-size: 21px;
       font-weight: 700;
@@ -173,21 +166,11 @@
       font-weight: bold;
       font-size: 13px;
     }
-    button:hover {
-      background: #1d4ed8;
-    }
-    button.btn-sync {
-      background: #059669;
-    }
-    button.btn-sync:hover {
-      background: #047857;
-    }
-    button.btn-reset {
-      background: #475569;
-    }
-    button.btn-reset:hover {
-      background: #334155;
-    }
+    button:hover { background: #1d4ed8; }
+    button.btn-sync { background: #059669; }
+    button.btn-sync:hover { background: #047857; }
+    button.btn-reset { background: #475569; }
+    button.btn-reset:hover { background: #334155; }
 
     #status-msg {
       font-size: 13px;
@@ -260,13 +243,12 @@
     <div class="team-column right-team" id="team-right"></div>
   </div>
 
-  <!-- 操作用コントロールパネル（?obs がある場合は非表示） -->
+  <!-- 操作用コントロールパネル -->
   <div id="control-panel">
     <h2>配信リザルト コントロールパネル</h2>
 
-    <!-- 画面上でスプレッドシートURLを直接設定可能 -->
     <div class="sheet-bar">
-      <input type="text" id="sheet-url-input" placeholder="ここにスプレッドシートのURLを貼り付けて「読込」を押してください">
+      <input type="text" id="sheet-url-input" placeholder="ここにスプレッドシートのURLを貼り付けて「読込・保存」を押してください">
       <button id="reload-sheet-btn">読込・保存</button>
     </div>
 
@@ -289,11 +271,7 @@
   </div>
 
   <script>
-    // ==========================================
-    // 1. 基本設定
-    // ==========================================
-    const NTFY_TOPIC_URL = "https://ntfy.sh/josefu_val_kda_result_2026_IntermediateResults";
-    const DEFAULT_SHEET_URL = ""; // 画面上の入力欄から保存することもできます
+    const NTFY_TOPIC_URL = "https://ntfy.sh/josefu_val_kda_result_2026_middle";
     const IMAGE_DIR = "./images/";
     const IMAGE_EXT = ".png";
 
@@ -301,94 +279,102 @@
       {
         role: "デュエリスト",
         agents: [
-          { file: "Iso",     label: "Iso" },
-          { file: "Jett",    label: "Jett" },
-          { file: "Neon",    label: "Neon" },
+          { file: "Hash", label: "Hash" },
+          { file: "Iso", label: "Iso" },
+          { file: "Jett", label: "Jett" },
+          { file: "Neon", label: "Neon" },
           { file: "Phoenix", label: "Phoenix" },
-          { file: "Raze",    label: "Raze" },
-          { file: "Reyna",   label: "Reyna" },
-          { file: "Waylay",  label: "Waylay" },
-          { file: "Yoru",    label: "Yoru" }
-          { file: "Hash",    label: "Hash" }
+          { file: "Raze", label: "Raze" },
+          { file: "Reyna", label: "Reyna" },
+          { file: "Waylay", label: "Waylay" },
+          { file: "Yoru", label: "Yoru" }
         ]
       },
       {
         role: "イニシエーター",
         agents: [
           { file: "Breach", label: "Breach" },
-          { file: "Fade",   label: "Fade" },
-          { file: "Gekko",  label: "Gekko" },
-          { file: "KAYO",   label: "KAY/O" },
-          { file: "Skye",   label: "Skye" },
-          { file: "Sova",   label: "Sova" },
-          { file: "Tejo",   label: "Tejo" }
+          { file: "Fade", label: "Fade" },
+          { file: "Gekko", label: "Gekko" },
+          { file: "KAYO", label: "KAY/O" },
+          { file: "Skye", label: "Skye" },
+          { file: "Sova", label: "Sova" },
+          { file: "Tejo", label: "Tejo" }
         ]
       },
       {
         role: "コントローラー",
         agents: [
-          { file: "Astra",     label: "Astra" },
+          { file: "Astra", label: "Astra" },
           { file: "Brimstone", label: "Brimstone" },
-          { file: "Clove",     label: "Clove" },
-          { file: "Harbor",    label: "Harbor" },
-          { file: "Omen",      label: "Omen" },
-          { file: "Viper",     label: "Viper" }
-          { file: "Miks",    label: "Miks" }
+          { file: "Clove", label: "Clove" },
+          { file: "Harbor", label: "Harbor" },
+          { file: "Miks", label: "Miks" },
+          { file: "Omen", label: "Omen" },
+          { file: "Viper", label: "Viper" }
         ]
       },
       {
         role: "センチネル",
         agents: [
-          { file: "Chamber",  label: "Chamber" },
-          { file: "Cypher",   label: "Cypher" },
+          { file: "Chamber", label: "Chamber" },
+          { file: "Cypher", label: "Cypher" },
           { file: "Deadlock", label: "Deadlock" },
-          { file: "Killjoy",  label: "Killjoy" },
-          { file: "Sage",     label: "Sage" },
-          { file: "Vyse",     label: "Vyse" }
-          { file: "Veto",    label: "Veto" }
+          { file: "Killjoy", label: "Killjoy" },
+          { file: "Sage", label: "Sage" },
+          { file: "Veto", label: "Veto" },
+          { file: "Vyse", label: "Vyse" }
         ]
       }
     ];
 
-    const ALL_AGENTS = AGENT_GROUPS.flatMap(group => group.agents);
+    const ALL_AGENTS = [];
+    for (let i = 0; i < AGENT_GROUPS.length; i++) {
+      for (let j = 0; j < AGENT_GROUPS[i].agents.length; j++) {
+        ALL_AGENTS.push(AGENT_GROUPS[i].agents[j]);
+      }
+    }
 
     const DEFAULT_FACE_FOCUS = { pos: "55% 18%", scale: 2.5 };
     const AGENT_FACE_CONFIG = {
       astra: { pos: "60% 18%", scale: 2.6 },
-      jett:  { pos: "50% 16%", scale: 2.5 },
+      jett: { pos: "50% 16%", scale: 2.5 },
       reyna: { pos: "50% 16%", scale: 2.5 }
     };
 
-    // ==========================================
-    // 2. ?obs 判定と状態初期化
-    // ==========================================
-    const urlParams = new URLSearchParams(window.location.search);
-    const isObsMode = urlParams.has('obs');
+    const isObsMode = new URLSearchParams(window.location.search).has("obs");
     if (isObsMode) {
-      document.body.classList.add('obs-mode');
+      document.body.classList.add("obs-mode");
     }
 
     const CLIENT_ID = Math.random().toString(36).slice(2, 10);
-    const STORAGE_KEY = "val_kda_overlay_backup_v2";
-    const SHEET_URL_KEY = "val_kda_sheet_url_v2";
+    const STORAGE_KEY = "val_kda_data_v3";
+    const SHEET_URL_KEY = "val_kda_sheet_v3";
 
     let rosterList = [];
     let syncTimer = null;
 
     function createDefaultData() {
-      return {
-        left: Array.from({ length: 5 }, () => ({ name: "Player", agent: "Jett", k: 0, d: 0, a: 0 })),
-        right: Array.from({ length: 5 }, () => ({ name: "Player", agent: "Jett", k: 0, d: 0, a: 0 }))
+      const makeTeam = function() {
+        return [
+          { name: "Player", agent: "Jett", k: 0, d: 0, a: 0 },
+          { name: "Player", agent: "Jett", k: 0, d: 0, a: 0 },
+          { name: "Player", agent: "Jett", k: 0, d: 0, a: 0 },
+          { name: "Player", agent: "Jett", k: 0, d: 0, a: 0 },
+          { name: "Player", agent: "Jett", k: 0, d: 0, a: 0 }
+        ];
       };
+      return { left: makeTeam(), right: makeTeam() };
     }
 
     function loadLocalBackup() {
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
-        if (!saved) return null;
-        const parsed = JSON.parse(saved);
-        if (parsed && Array.isArray(parsed.left) && Array.isArray(parsed.right)) {
-          return parsed;
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && Array.isArray(parsed.left) && Array.isArray(parsed.right)) {
+            return parsed;
+          }
         }
       } catch (e) {}
       return null;
@@ -403,26 +389,21 @@
     let currentData = loadLocalBackup() || createDefaultData();
 
     function setStatus(msg) {
-      const statusEl = document.getElementById('status-msg');
-      if (statusEl) statusEl.textContent = msg;
+      const el = document.getElementById("status-msg");
+      if (el) el.textContent = msg;
     }
 
-    // ==========================================
-    // 3. スプレッドシート(CSV)読込
-    // ==========================================
     function toCsvUrl(rawUrl) {
       const url = (rawUrl || "").trim();
       if (!url) return "";
-      if (url.includes("output=csv") || url.includes("format=csv") || url.includes("tqx=out:csv")) {
+      if (url.indexOf("output=csv") !== -1 || url.indexOf("tqx=out:csv") !== -1) {
         return url;
       }
-      // 通常のGoogleスプレッドシートURLをCSV取得用URLに自動変換
       const match = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
       if (match) {
-        const sheetId = match[1];
         const gidMatch = url.match(/[#&?]gid=([0-9]+)/);
-        const gidParam = gidMatch ? `&gid=${gidMatch[1]}` : "";
-        return `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv${gidParam}`;
+        const gidParam = gidMatch ? "&gid=" + gidMatch[1] : "";
+        return "https://docs.google.com/spreadsheets/d/" + match[1] + "/gviz/tq?tqx=out:csv" + gidParam;
       }
       return url;
     }
@@ -433,39 +414,42 @@
         setStatus("スプレッドシートのURLを入力してください");
         return;
       }
-
       setStatus("スプレッドシート読込中...");
       try {
-        const separator = targetUrl.includes('?') ? '&' : '?';
-        const res = await fetch(`${targetUrl}${separator}t=${Date.now()}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const sep = targetUrl.indexOf("?") !== -1 ? "&" : "?";
+        const res = await fetch(targetUrl + sep + "t=" + Date.now());
+        if (!res.ok) throw new Error("HTTP " + res.status);
         const csvText = await res.text();
         const lines = csvText.trim().split(/\r?\n/).slice(1);
 
-        rosterList = lines.map(line => {
-          const cols = line.split(',').map(s => s.replace(/^"|"$/g, '').trim());
-          return {
-            team: cols[0] || "",
-            player: cols[1] || "",
-            agent: cols[2] || ""
-          };
-        }).filter(item => item.player);
+        rosterList = [];
+        for (let i = 0; i < lines.length; i++) {
+          const cols = lines[i].split(",").map(function(s) {
+            return s.replace(/^"|"$/g, "").trim();
+          });
+          if (cols[1]) {
+            rosterList.push({
+              team: cols[0] || "",
+              player: cols[1],
+              agent: cols[2] || ""
+            });
+          }
+        }
 
-        try { localStorage.setItem(SHEET_URL_KEY, inputUrl.trim()); } catch (e) {}
-        setStatus(`スプレッドシート読込完了（選手 ${rosterList.length}件）`);
+        try {
+          localStorage.setItem(SHEET_URL_KEY, inputUrl.trim());
+        } catch (e) {}
+
+        setStatus("スプレッドシート読込完了（選手 " + rosterList.length + "件）");
         if (!isObsMode) renderEditors();
       } catch (e) {
-        setStatus("スプレッドシート読込失敗（共有設定またはURLを確認してください）");
+        setStatus("スプレッドシート読込失敗（公開設定・URLを確認してください）");
       }
     }
 
-    // ==========================================
-    // 4. ntfy.sh リアルタイム送受信
-    // ==========================================
-    function scheduleSyncToNtfy(immediate = false) {
+    function scheduleSyncToNtfy(immediate) {
       renderOverlay(currentData);
       saveLocalBackup(currentData);
-
       if (syncTimer) clearTimeout(syncTimer);
       if (immediate) {
         postToNtfy();
@@ -487,8 +471,7 @@
           body: JSON.stringify(payload)
         });
         if (res.ok) {
-          const now = new Date().toLocaleTimeString('ja-JP');
-          setStatus(`OBS同期完了 (${now})`);
+          setStatus("OBS同期完了 (" + new Date().toLocaleTimeString("ja-JP") + ")");
         } else {
           setStatus("ntfy送信エラー");
         }
@@ -497,165 +480,160 @@
       }
     }
 
-    function applyIncomingPayload(rawMessage) {
-      try {
-        const parsed = JSON.parse(rawMessage);
-        if (parsed && parsed.type === "kda_result" && parsed.data &&
-            Array.isArray(parsed.data.left) && Array.isArray(parsed.data.right)) {
-          const isFromSelf = parsed.sender === CLIENT_ID;
-          currentData = parsed.data;
-          saveLocalBackup(currentData);
-          renderOverlay(currentData);
-
-          if (!isObsMode && !isFromSelf) {
-            const activeTag = document.activeElement ? document.activeElement.tagName : "";
-            if (activeTag !== 'INPUT' && activeTag !== 'SELECT') {
-              renderEditors();
-            }
-            setStatus("他端末からの更新を受信しました");
-          }
-        }
-      } catch (e) {}
-    }
-
     function startNtfyListener() {
       try {
-        const sseUrl = `${NTFY_TOPIC_URL}/sse?since=1`;
-        const eventSource = new EventSource(sseUrl);
-
-        eventSource.onmessage = (event) => {
+        const eventSource = new EventSource(NTFY_TOPIC_URL + "/sse?since=1");
+        eventSource.onmessage = function(event) {
           try {
             const envelope = JSON.parse(event.data);
-            if (envelope && envelope.message) {
-              applyIncomingPayload(envelope.message);
+            if (!envelope || !envelope.message) return;
+            const parsed = JSON.parse(envelope.message);
+            if (parsed && parsed.type === "kda_result" && parsed.data &&
+                Array.isArray(parsed.data.left) && Array.isArray(parsed.data.right)) {
+              const isFromSelf = parsed.sender === CLIENT_ID;
+              currentData = parsed.data;
+              saveLocalBackup(currentData);
+              renderOverlay(currentData);
+              if (!isObsMode && !isFromSelf) {
+                const tag = document.activeElement ? document.activeElement.tagName : "";
+                if (tag !== "INPUT" && tag !== "SELECT") {
+                  renderEditors();
+                }
+                setStatus("他端末からの更新を受信しました");
+              }
             }
           } catch (e) {}
         };
       } catch (e) {}
     }
 
-    // ==========================================
-    // 5. 画像パス＆顔フォーカス計算
-    // ==========================================
     function getAgentImagePath(agentName) {
       if (!agentName) return "";
-      const cleanName = agentName.trim();
-      if (/\.(png|jpg|jpeg|webp|gif|svg)$/i.test(cleanName)) {
-        return `${IMAGE_DIR}${cleanName}`;
+      const clean = agentName.trim();
+      if (/\.(png|jpg|jpeg|webp|gif|svg)$/i.test(clean)) {
+        return IMAGE_DIR + clean;
       }
-      return `${IMAGE_DIR}${cleanName}${IMAGE_EXT}`;
+      return IMAGE_DIR + clean + IMAGE_EXT;
     }
 
     function getFaceFocusStyle(agentName) {
-      const baseName = (agentName || "")
+      const base = (agentName || "")
         .trim()
         .replace(/\.(png|jpg|jpeg|webp|gif|svg)$/i, "")
         .toLowerCase();
-      const cfg = AGENT_FACE_CONFIG[baseName] || DEFAULT_FACE_FOCUS;
-      return `object-position: ${cfg.pos}; transform-origin: ${cfg.pos}; transform: scale(${cfg.scale});`;
+      const cfg = AGENT_FACE_CONFIG[base] || DEFAULT_FACE_FOCUS;
+      return "object-position:" + cfg.pos + ";transform-origin:" + cfg.pos + ";transform:scale(" + cfg.scale + ");";
     }
 
-    // ==========================================
-    // 6. 画面描画処理
-    // ==========================================
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, function(m) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m];
+      });
+    }
+
     function renderOverlay(data) {
-      ['left', 'right'].forEach(side => {
-        const container = document.getElementById(`team-${side}`);
+      ["left", "right"].forEach(function(side) {
+        const container = document.getElementById("team-" + side);
         if (!container) return;
-        container.innerHTML = '';
-        (data[side] || []).forEach(p => {
-          const imgSrc = getAgentImagePath(p.agent);
-          const faceStyle = getFaceFocusStyle(p.agent);
-          const row = document.createElement('div');
-          row.className = 'player-row';
-          row.innerHTML = `
-            <div class="agent-icon-wrap">
-              <img class="agent-icon" style="${faceStyle}" src="${escapeHtml(imgSrc)}" alt="${escapeHtml(p.agent)}" onerror="this.style.visibility='hidden'">
-            </div>
-            <div class="player-name">${escapeHtml(p.name)}</div>
-            <div class="kda-box">
-              ${Number(p.k) || 0}<span class="kda-slash">/</span>${Number(p.d) || 0}<span class="kda-slash">/</span>${Number(p.a) || 0}
-            </div>
-          `;
+        container.innerHTML = "";
+        const list = data[side] || [];
+        for (let i = 0; i < list.length; i++) {
+          const p = list[i];
+          const row = document.createElement("div");
+          row.className = "player-row";
+          row.innerHTML =
+            '<div class="agent-icon-wrap">' +
+              '<img class="agent-icon" style="' + getFaceFocusStyle(p.agent) + '" src="' + escapeHtml(getAgentImagePath(p.agent)) + '" alt="' + escapeHtml(p.agent) + '" onerror="this.style.visibility=\'hidden\'">' +
+            '</div>' +
+            '<div class="player-name">' + escapeHtml(p.name) + '</div>' +
+            '<div class="kda-box">' +
+              (Number(p.k) || 0) + '<span class="kda-slash">/</span>' +
+              (Number(p.d) || 0) + '<span class="kda-slash">/</span>' +
+              (Number(p.a) || 0) +
+            '</div>';
           container.appendChild(row);
-        });
+        }
       });
     }
 
     function renderEditors() {
-      ['left', 'right'].forEach(side => {
-        const container = document.getElementById(`editor-${side}`);
+      ["left", "right"].forEach(function(side) {
+        const container = document.getElementById("editor-" + side);
         if (!container) return;
-        container.innerHTML = '';
+        container.innerHTML = "";
+        const list = currentData[side] || [];
 
-        (currentData[side] || []).forEach((p, idx) => {
-          const row = document.createElement('div');
-          row.className = 'editor-row';
+        for (let idx = 0; idx < list.length; idx++) {
+          const p = list[idx];
+          const row = document.createElement("div");
+          row.className = "editor-row";
 
-          // 1. 選手選択プルダウン
-          const playerSelect = document.createElement('select');
-          playerSelect.className = 'player-select';
-          const defaultOpt = document.createElement('option');
+          const playerSelect = document.createElement("select");
+          playerSelect.className = "player-select";
+          const defaultOpt = document.createElement("option");
           defaultOpt.value = "";
           defaultOpt.textContent = p.name && p.name !== "Player" ? p.name : "-- 選手選択 --";
           playerSelect.appendChild(defaultOpt);
 
-          rosterList.forEach(r => {
-            const opt = document.createElement('option');
+          for (let rIdx = 0; rIdx < rosterList.length; rIdx++) {
+            const r = rosterList[rIdx];
+            const opt = document.createElement("option");
             opt.value = JSON.stringify(r);
-            opt.textContent = r.team ? `[${r.team}] ${r.player}` : r.player;
+            opt.textContent = r.team ? "[" + r.team + "] " + r.player : r.player;
             if (r.player === p.name) opt.selected = true;
             playerSelect.appendChild(opt);
-          });
+          }
 
-          // 2. ロール別キャラ選択プルダウン
-          const agentSelect = document.createElement('select');
-          agentSelect.className = 'agent-select';
+          const agentSelect = document.createElement("select");
+          agentSelect.className = "agent-select";
+          let matched = false;
+          const cleanAgent = (p.agent || "").trim().replace(/\.(png|jpg|jpeg|webp|gif|svg)$/i, "");
 
-          let matchedInList = false;
-          const currentAgentClean = (p.agent || "").trim().replace(/\.(png|jpg|jpeg|webp|gif|svg)$/i, "");
-
-          AGENT_GROUPS.forEach(group => {
-            const optGroup = document.createElement('optgroup');
+          for (let gIdx = 0; gIdx < AGENT_GROUPS.length; gIdx++) {
+            const group = AGENT_GROUPS[gIdx];
+            const optGroup = document.createElement("optgroup");
             optGroup.label = group.role;
-
-            group.agents.forEach(ag => {
-              const opt = document.createElement('option');
+            for (let aIdx = 0; aIdx < group.agents.length; aIdx++) {
+              const ag = group.agents[aIdx];
+              const opt = document.createElement("option");
               opt.value = ag.file;
               opt.textContent = ag.label;
-              if (ag.file.toLowerCase() === currentAgentClean.toLowerCase()) {
+              if (ag.file.toLowerCase() === cleanAgent.toLowerCase()) {
                 opt.selected = true;
-                matchedInList = true;
+                matched = true;
               }
               optGroup.appendChild(opt);
-            });
-
+            }
             agentSelect.appendChild(optGroup);
-          });
+          }
 
-          if (!matchedInList && currentAgentClean) {
-            const customOpt = document.createElement('option');
+          if (!matched && cleanAgent) {
+            const customOpt = document.createElement("option");
             customOpt.value = p.agent;
-            customOpt.textContent = currentAgentClean;
+            customOpt.textContent = cleanAgent;
             customOpt.selected = true;
             agentSelect.prepend(customOpt);
           }
 
-          playerSelect.addEventListener('change', (e) => {
+          playerSelect.addEventListener("change", function(e) {
             if (!e.target.value) return;
             const selected = JSON.parse(e.target.value);
             currentData[side][idx].name = selected.player;
-
             if (selected.agent) {
-              const found = ALL_AGENTS.find(a => a.file.toLowerCase() === selected.agent.toLowerCase());
-              const nextAgent = found ? found.file : selected.agent;
+              let nextAgent = selected.agent;
+              for (let k = 0; k < ALL_AGENTS.length; k++) {
+                if (ALL_AGENTS[k].file.toLowerCase() === selected.agent.toLowerCase()) {
+                  nextAgent = ALL_AGENTS[k].file;
+                  break;
+                }
+              }
               currentData[side][idx].agent = nextAgent;
               agentSelect.value = nextAgent;
             }
             scheduleSyncToNtfy(true);
           });
 
-          agentSelect.addEventListener('change', (e) => {
+          agentSelect.addEventListener("change", function(e) {
             currentData[side][idx].agent = e.target.value;
             scheduleSyncToNtfy(true);
           });
@@ -663,17 +641,16 @@
           row.appendChild(playerSelect);
           row.appendChild(agentSelect);
 
-          // 3. K / D / A 手入力欄
-          ['k', 'd', 'a'].forEach(stat => {
-            const label = document.createElement('span');
-            label.className = 'stat-label';
+          ["k", "d", "a"].forEach(function(stat) {
+            const label = document.createElement("span");
+            label.className = "stat-label";
             label.textContent = stat.toUpperCase();
 
-            const numInput = document.createElement('input');
-            numInput.type = 'number';
+            const numInput = document.createElement("input");
+            numInput.type = "number";
             numInput.min = 0;
             numInput.value = p[stat];
-            numInput.addEventListener('input', (e) => {
+            numInput.addEventListener("input", function(e) {
               currentData[side][idx][stat] = parseInt(e.target.value, 10) || 0;
               scheduleSyncToNtfy(false);
             });
@@ -683,49 +660,46 @@
           });
 
           container.appendChild(row);
-        });
+        }
       });
     }
 
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, m => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[m]));
-    }
+    renderOverlay(currentData);
+    startNtfyListener();
 
-    // ==========================================
-    // 7. 起動処理
-    // ==========================================
-    try {
-      renderOverlay(currentData);
-      startNtfyListener();
+    if (!isObsMode) {
+      renderEditors();
 
-      if (!isObsMode) {
-        renderEditors();
+      const sheetInput = document.getElementById("sheet-url-input");
+      let savedSheet = "";
+      try {
+        savedSheet = localStorage.getItem(SHEET_URL_KEY) || "";
+      } catch (e) {}
 
-        const sheetInput = document.getElementById('sheet-url-input');
-        const savedSheetUrl = localStorage.getItem(SHEET_URL_KEY) || DEFAULT_SHEET_URL;
-        if (savedSheetUrl) {
-          sheetInput.value = savedSheetUrl;
-          loadSheetData(savedSheetUrl);
-        }
-
-        document.getElementById('reload-sheet-btn').addEventListener('click', () => {
-          loadSheetData(sheetInput.value);
-        });
-        document.getElementById('force-sync-btn').addEventListener('click', () => {
-          scheduleSyncToNtfy(true);
-        });
-        document.getElementById('reset-kda-btn').addEventListener('click', () => {
-          ['left', 'right'].forEach(side => {
-            currentData[side].forEach(p => { p.k = 0; p.d = 0; p.a = 0; });
-          });
-          renderEditors();
-          scheduleSyncToNtfy(true);
-        });
+      if (savedSheet) {
+        sheetInput.value = savedSheet;
+        loadSheetData(savedSheet);
       }
-    } catch (err) {
-      setStatus("起動エラー: " + err.message);
+
+      document.getElementById("reload-sheet-btn").addEventListener("click", function() {
+        loadSheetData(sheetInput.value);
+      });
+
+      document.getElementById("force-sync-btn").addEventListener("click", function() {
+        scheduleSyncToNtfy(true);
+      });
+
+      document.getElementById("reset-kda-btn").addEventListener("click", function() {
+        ["left", "right"].forEach(function(side) {
+          for (let i = 0; i < currentData[side].length; i++) {
+            currentData[side][i].k = 0;
+            currentData[side][i].d = 0;
+            currentData[side][i].a = 0;
+          }
+        });
+        renderEditors();
+        scheduleSyncToNtfy(true);
+      });
     }
   </script>
 </body>
