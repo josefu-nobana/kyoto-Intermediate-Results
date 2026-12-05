@@ -122,7 +122,7 @@
 
     /* コントロールパネル（操作画面用） */
     #control-panel {
-      max-width: 1100px;
+      max-width: 1140px;
       margin: 20px auto;
       background: #252a34;
       padding: 20px;
@@ -200,17 +200,17 @@
       font-size: 13px;
     }
 
-    .editor-row select {
+    .editor-row select.player-select {
       flex: 1;
       min-width: 110px;
     }
 
-    .editor-row input[type="text"] {
-      width: 95px;
+    .editor-row select.agent-select {
+      width: 105px;
     }
 
     .editor-row input[type="number"] {
-      width: 52px;
+      width: 48px;
       text-align: center;
     }
 
@@ -255,7 +255,7 @@
     // ==========================================
 
     // 用意したキャラ画像のフォルダパスと拡張子
-    // 例: "./images/" と ".png" の場合、「Astra」と指定すると "./images/Astra.png" を読み込みます
+    // 例: "./images/" と ".png" の場合、「Astra」と選択すると "./images/Astra.png" を読み込みます
     const IMAGE_DIR = "./images/";
     const IMAGE_EXT = ".png";
 
@@ -273,7 +273,39 @@
       appId: "1:000000000000:web:000000000000"
     };
 
-    // キャラごとの顔の位置・拡大率の微調整（小文字で指定）
+    // プルダウンに表示するキャラ一覧
+    // file: imagesフォルダ内の画像ファイル名（拡張子なし） / label: プルダウンの表示名
+    const AGENT_LIST = [
+      { file: "Astra",     label: "Astra" },
+      { file: "Breach",    label: "Breach" },
+      { file: "Brimstone", label: "Brimstone" },
+      { file: "Chamber",   label: "Chamber" },
+      { file: "Clove",     label: "Clove" },
+      { file: "Cypher",    label: "Cypher" },
+      { file: "Deadlock",  label: "Deadlock" },
+      { file: "Fade",      label: "Fade" },
+      { file: "Gekko",     label: "Gekko" },
+      { file: "Harbor",    label: "Harbor" },
+      { file: "Iso",       label: "Iso" },
+      { file: "Jett",      label: "Jett" },
+      { file: "KAYO",      label: "KAY/O" },
+      { file: "Killjoy",   label: "Killjoy" },
+      { file: "Neon",      label: "Neon" },
+      { file: "Omen",      label: "Omen" },
+      { file: "Phoenix",   label: "Phoenix" },
+      { file: "Raze",      label: "Raze" },
+      { file: "Reyna",     label: "Reyna" },
+      { file: "Sage",      label: "Sage" },
+      { file: "Skye",      label: "Skye" },
+      { file: "Sova",      label: "Sova" },
+      { file: "Tejo",      label: "Tejo" },
+      { file: "Viper",     label: "Viper" },
+      { file: "Vyse",      label: "Vyse" },
+      { file: "Waylay",    label: "Waylay" },
+      { file: "Yoru",      label: "Yoru" }
+    ];
+
+    // キャラごとの顔の位置・拡大率の微調整（キーは小文字で指定）
     // pos: "横% 縦%"（顔の中心位置）、scale: 拡大倍率
     const DEFAULT_FACE_FOCUS = { pos: "55% 18%", scale: 2.5 };
     const AGENT_FACE_CONFIG = {
@@ -389,46 +421,76 @@
           const row = document.createElement('div');
           row.className = 'editor-row';
 
-          // 選手選択プルダウン（スプレッドシート由来）
-          const select = document.createElement('select');
+          // 1. 選手選択プルダウン（スプレッドシート由来）
+          const playerSelect = document.createElement('select');
+          playerSelect.className = 'player-select';
           const defaultOpt = document.createElement('option');
           defaultOpt.value = "";
           defaultOpt.textContent = p.name && p.name !== "Player" ? p.name : "-- 選手選択 --";
-          select.appendChild(defaultOpt);
+          playerSelect.appendChild(defaultOpt);
 
           rosterList.forEach(r => {
             const opt = document.createElement('option');
             opt.value = JSON.stringify(r);
             opt.textContent = r.team ? `[${r.team}] ${r.player}` : r.player;
             if (r.player === p.name) opt.selected = true;
-            select.appendChild(opt);
+            playerSelect.appendChild(opt);
           });
 
-          // 画像ファイル名入力欄（例: Astra, Jett など）
-          const agentInput = document.createElement('input');
-          agentInput.type = 'text';
-          agentInput.placeholder = '画像ファイル名';
-          agentInput.title = 'imagesフォルダ内の画像ファイル名（拡張子なし可）';
-          agentInput.value = p.agent;
+          // 2. キャラ選択プルダウン
+          const agentSelect = document.createElement('select');
+          agentSelect.className = 'agent-select';
+          agentSelect.title = '使用キャラを選択';
 
-          select.addEventListener('change', (e) => {
+          let matchedInList = false;
+          const currentAgentClean = (p.agent || "").trim().replace(/\.(png|jpg|jpeg|webp|gif|svg)$/i, "");
+
+          AGENT_LIST.forEach(ag => {
+            const opt = document.createElement('option');
+            opt.value = ag.file;
+            opt.textContent = ag.label;
+            if (ag.file.toLowerCase() === currentAgentClean.toLowerCase()) {
+              opt.selected = true;
+              matchedInList = true;
+            }
+            agentSelect.appendChild(opt);
+          });
+
+          // リスト外のキャラ名が設定されていた場合も選択肢に追加して保持
+          if (!matchedInList && currentAgentClean) {
+            const customOpt = document.createElement('option');
+            customOpt.value = p.agent;
+            customOpt.textContent = currentAgentClean;
+            customOpt.selected = true;
+            agentSelect.prepend(customOpt);
+          }
+
+          // 選手変更時のイベント
+          playerSelect.addEventListener('change', (e) => {
             if (!e.target.value) return;
             const selected = JSON.parse(e.target.value);
             currentData[side][idx].name = selected.player;
-            currentData[side][idx].agent = selected.agent;
-            agentInput.value = selected.agent;
+
+            // スプレッドシート側にキャラ指定があればキャラプルダウンも連動
+            if (selected.agent) {
+              const found = AGENT_LIST.find(a => a.file.toLowerCase() === selected.agent.toLowerCase());
+              const nextAgent = found ? found.file : selected.agent;
+              currentData[side][idx].agent = nextAgent;
+              agentSelect.value = nextAgent;
+            }
             syncToFirebase();
           });
 
-          agentInput.addEventListener('input', (e) => {
+          // キャラ変更時のイベント
+          agentSelect.addEventListener('change', (e) => {
             currentData[side][idx].agent = e.target.value;
             syncToFirebase();
           });
 
-          row.appendChild(select);
-          row.appendChild(agentInput);
+          row.appendChild(playerSelect);
+          row.appendChild(agentSelect);
 
-          // K / D / A 手入力欄
+          // 3. K / D / A 手入力欄
           ['k', 'd', 'a'].forEach(stat => {
             const label = document.createElement('span');
             label.className = 'stat-label';
