@@ -5,259 +5,70 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Match Result Overlay</title>
   <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: 'Segoe UI', 'Noto Sans JP', sans-serif;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', 'Noto Sans JP', sans-serif; }
+    body { background-color: #1a1e24; color: #ffffff; }
+    body.obs-mode { background-color: transparent !important; overflow: hidden; }
+    body.obs-mode #control-panel { display: none !important; }
 
-    body {
-      background-color: #1a1e24;
-      color: #ffffff;
-    }
+    #overlay-container { display: flex; justify-content: center; gap: 24px; padding: 20px; width: 1100px; margin: 0 auto; }
+    .team-column { display: flex; flex-direction: column; gap: 8px; width: 500px; }
+    .player-row { display: flex; align-items: center; height: 54px; padding: 0 8px; }
+    .right-team .player-row { flex-direction: row-reverse; }
 
-    body.obs-mode {
-      background-color: transparent !important;
-      overflow: hidden;
-    }
-    body.obs-mode #control-panel {
-      display: none !important;
-    }
+    .agent-icon-wrap { width: 48px; height: 48px; overflow: hidden; flex-shrink: 0; position: relative; }
+    .agent-icon { width: 100%; height: 100%; object-fit: cover; object-position: 55% 18%; transform: scale(2.5); transform-origin: 55% 18%; }
 
-    /* OBS表示用オーバーレイ（画像・名前・数字以外は完全透過） */
-    #overlay-container {
-      display: flex;
-      justify-content: center;
-      gap: 24px;
-      padding: 20px;
-      width: 1100px;
-      margin: 0 auto;
-      background: transparent;
-    }
+    .player-name { flex: 1; font-size: 20px; font-weight: 700; padding: 0 16px; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85); }
+    .right-team .player-name { text-align: right; }
 
-    .team-column {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      width: 500px;
-      background: transparent;
-    }
+    .kda-box { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 1px; color: #ffffff; flex-shrink: 0; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85); }
+    .kda-slash { color: rgba(255, 255, 255, 0.65); margin: 0 5px; font-weight: 400; }
 
-    .player-row {
-      display: flex;
-      align-items: center;
-      height: 54px;
-      padding: 0 8px;
-      background: transparent;
-      border: none;
-    }
+    #control-panel { max-width: 1140px; margin: 20px auto; background: #252a34; padding: 20px; border-radius: 8px; border: 1px solid #3f4756; }
+    #control-panel h2 { font-size: 18px; margin-bottom: 12px; }
+    #control-panel h3 { font-size: 15px; margin-bottom: 10px; color: #cbd5e1; }
 
-    .right-team .player-row {
-      flex-direction: row-reverse;
-    }
+    .sheet-bar { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
+    .sheet-bar input { flex: 1; background: #0f172a; color: #ffffff; border: 1px solid #475569; padding: 8px 10px; border-radius: 4px; font-size: 13px; }
 
-    .agent-icon-wrap {
-      width: 48px;
-      height: 48px;
-      overflow: hidden;
-      flex-shrink: 0;
-      position: relative;
-      background: transparent;
-      border: none;
-    }
-
-    .agent-icon {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: 55% 18%;
-      transform: scale(2.5);
-      transform-origin: 55% 18%;
-      background: transparent;
-      border: none;
-    }
-
-    .player-name {
-      flex: 1;
-      font-size: 20px;
-      font-weight: 700;
-      padding: 0 16px;
-      letter-spacing: 0.5px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
-    }
-
-    .right-team .player-name {
-      text-align: right;
-    }
-
-    .kda-box {
-      font-size: 21px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: 1px;
-      color: #ffffff;
-      flex-shrink: 0;
-      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
-    }
-
-    .kda-slash {
-      color: rgba(255, 255, 255, 0.65);
-      margin: 0 5px;
-      font-weight: 400;
-    }
-
-    /* コントロールパネル */
-    #control-panel {
-      max-width: 1140px;
-      margin: 20px auto;
-      background: #252a34;
-      padding: 20px;
-      border-radius: 8px;
-      border: 1px solid #3f4756;
-    }
-
-    #control-panel h2 {
-      font-size: 18px;
-      margin-bottom: 12px;
-    }
-
-    #control-panel h3 {
-      font-size: 15px;
-      margin-bottom: 10px;
-      color: #cbd5e1;
-    }
-
-    .sheet-bar {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 12px;
-      align-items: center;
-    }
-
-    .sheet-bar input {
-      flex: 1;
-      background: #0f172a;
-      color: #ffffff;
-      border: 1px solid #475569;
-      padding: 8px 10px;
-      border-radius: 4px;
-      font-size: 13px;
-    }
-
-    .panel-actions {
-      margin: 0 0 20px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    button {
-      background: #2563eb;
-      color: white;
-      border: none;
-      padding: 8px 16px;
-      border-radius: 4px;
-      cursor: pointer;
-      font-weight: bold;
-      font-size: 13px;
-    }
+    .panel-actions { margin: 0 0 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    button { background: #2563eb; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; }
     button:hover { background: #1d4ed8; }
     button.btn-sync { background: #059669; }
     button.btn-sync:hover { background: #047857; }
     button.btn-reset { background: #475569; }
     button.btn-reset:hover { background: #334155; }
+    #status-msg { font-size: 13px; color: #94a3b8; }
 
-    #status-msg {
-      font-size: 13px;
-      color: #94a3b8;
-    }
-
-    .teams-editor {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
-    }
-
-    .editor-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-bottom: 8px;
-      background: #1e222b;
-      padding: 8px;
-      border-radius: 4px;
-    }
-
-    .editor-row select,
-    .editor-row input {
-      background: #0f172a;
-      color: white;
-      border: 1px solid #475569;
-      padding: 6px;
-      border-radius: 4px;
-      font-size: 13px;
-    }
-
-    .editor-row optgroup {
-      background: #1e293b;
-      color: #94a3b8;
-      font-style: normal;
-      font-weight: bold;
-    }
-
-    .editor-row option {
-      background: #0f172a;
-      color: #ffffff;
-    }
-
-    .editor-row select.player-select {
-      flex: 1;
-      min-width: 110px;
-    }
-
-    .editor-row select.agent-select {
-      width: 115px;
-    }
-
-    .editor-row input[type="number"] {
-      width: 48px;
-      text-align: center;
-    }
-
-    .stat-label {
-      font-size: 11px;
-      color: #94a3b8;
-    }
+    .teams-editor { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .editor-row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; background: #1e222b; padding: 8px; border-radius: 4px; }
+    .editor-row select, .editor-row input { background: #0f172a; color: white; border: 1px solid #475569; padding: 6px; border-radius: 4px; font-size: 13px; }
+    .editor-row optgroup { background: #1e293b; color: #94a3b8; font-style: normal; font-weight: bold; }
+    .editor-row option { background: #0f172a; color: #ffffff; }
+    .editor-row select.player-select { flex: 1; min-width: 110px; }
+    .editor-row select.agent-select { width: 115px; }
+    .editor-row input[type="number"] { width: 48px; text-align: center; }
+    .stat-label { font-size: 11px; color: #94a3b8; }
   </style>
 </head>
 <body>
 
-  <!-- OBS表示用リザルトオーバーレイ -->
   <div id="overlay-container">
     <div class="team-column left-team" id="team-left"></div>
     <div class="team-column right-team" id="team-right"></div>
   </div>
 
-  <!-- 操作用コントロールパネル -->
   <div id="control-panel">
     <h2>配信リザルト コントロールパネル</h2>
-
     <div class="sheet-bar">
       <input type="text" id="sheet-url-input" placeholder="ここにスプレッドシートのURLを貼り付けて「読込・保存」を押してください">
       <button id="reload-sheet-btn">読込・保存</button>
     </div>
-
     <div class="panel-actions">
       <button id="force-sync-btn" class="btn-sync">OBSへ今すぐ再送信</button>
       <button id="reset-kda-btn" class="btn-reset">全K/D/Aを0にリセット</button>
       <span id="status-msg">準備完了</span>
     </div>
-
     <div class="teams-editor">
       <div class="editor-box">
         <h3>左チーム (LEFT)</h3>
@@ -271,185 +82,125 @@
   </div>
 
   <script>
-    const NTFY_TOPIC_URL = "https://ntfy.sh/josefu_val_kda_result_2026_middle";
-    const IMAGE_DIR = "./images/";
-    const IMAGE_EXT = ".png";
+    var NTFY_TOPIC_URL = "https://ntfy.sh/josefu_val_kda_result_2026_middle";
+    var IMAGE_DIR = "./images/";
+    var IMAGE_EXT = ".png";
 
-    const AGENT_GROUPS = [
-      {
-        role: "デュエリスト",
-        agents: [
-          { file: "Hash", label: "Hash" },
-          { file: "Iso", label: "Iso" },
-          { file: "Jett", label: "Jett" },
-          { file: "Neon", label: "Neon" },
-          { file: "Phoenix", label: "Phoenix" },
-          { file: "Raze", label: "Raze" },
-          { file: "Reyna", label: "Reyna" },
-          { file: "Waylay", label: "Waylay" },
-          { file: "Yoru", label: "Yoru" }
-        ]
-      },
-      {
-        role: "イニシエーター",
-        agents: [
-          { file: "Breach", label: "Breach" },
-          { file: "Fade", label: "Fade" },
-          { file: "Gekko", label: "Gekko" },
-          { file: "KAYO", label: "KAY/O" },
-          { file: "Skye", label: "Skye" },
-          { file: "Sova", label: "Sova" },
-          { file: "Tejo", label: "Tejo" }
-        ]
-      },
-      {
-        role: "コントローラー",
-        agents: [
-          { file: "Astra", label: "Astra" },
-          { file: "Brimstone", label: "Brimstone" },
-          { file: "Clove", label: "Clove" },
-          { file: "Harbor", label: "Harbor" },
-          { file: "Miks", label: "Miks" },
-          { file: "Omen", label: "Omen" },
-          { file: "Viper", label: "Viper" }
-        ]
-      },
-      {
-        role: "センチネル",
-        agents: [
-          { file: "Chamber", label: "Chamber" },
-          { file: "Cypher", label: "Cypher" },
-          { file: "Deadlock", label: "Deadlock" },
-          { file: "Killjoy", label: "Killjoy" },
-          { file: "Sage", label: "Sage" },
-          { file: "Veto", label: "Veto" },
-          { file: "Vyse", label: "Vyse" }
-        ]
-      }
+    var ROLE_LIST = [
+      ["デュエリスト", "Hash,Iso,Jett,Neon,Phoenix,Raze,Reyna,Waylay,Yoru"],
+      ["イニシエーター", "Breach,Fade,Gekko,KAYO,Skye,Sova,Tejo"],
+      ["コントローラー", "Astra,Brimstone,Clove,Harbor,Miks,Omen,Viper"],
+      ["センチネル", "Chamber,Cypher,Deadlock,Killjoy,Sage,Veto,Vyse"]
     ];
 
-    const ALL_AGENTS = [];
-    for (let i = 0; i < AGENT_GROUPS.length; i++) {
-      for (let j = 0; j < AGENT_GROUPS[i].agents.length; j++) {
-        ALL_AGENTS.push(AGENT_GROUPS[i].agents[j]);
+    var ALL_AGENTS = [];
+    for (var r = 0; r < ROLE_LIST.length; r++) {
+      var names = ROLE_LIST[r][1].split(",");
+      for (var a = 0; a < names.length; a++) {
+        ALL_AGENTS.push(names[a]);
       }
     }
 
-    const DEFAULT_FACE_FOCUS = { pos: "55% 18%", scale: 2.5 };
-    const AGENT_FACE_CONFIG = {
-      astra: { pos: "60% 18%", scale: 2.6 },
-      jett: { pos: "50% 16%", scale: 2.5 },
-      reyna: { pos: "50% 16%", scale: 2.5 }
+    var FACE_POS = {
+      astra: "60% 18%",
+      jett: "50% 16%",
+      reyna: "50% 16%"
+    };
+    var FACE_SCALE = {
+      astra: 2.6,
+      jett: 2.5,
+      reyna: 2.5
     };
 
-    const isObsMode = new URLSearchParams(window.location.search).has("obs");
+    var isObsMode = window.location.search.indexOf("obs") !== -1;
     if (isObsMode) {
       document.body.classList.add("obs-mode");
     }
 
-    const CLIENT_ID = Math.random().toString(36).slice(2, 10);
-    const STORAGE_KEY = "val_kda_data_v3";
-    const SHEET_URL_KEY = "val_kda_sheet_v3";
+    var CLIENT_ID = Math.random().toString(36).slice(2, 10);
+    var STORAGE_KEY = "val_kda_data_v4";
+    var SHEET_URL_KEY = "val_kda_sheet_v4";
+    var rosterList = [];
+    var syncTimer = null;
 
-    let rosterList = [];
-    let syncTimer = null;
-
-    function createDefaultData() {
-      const makeTeam = function() {
-        return [
-          { name: "Player", agent: "Jett", k: 0, d: 0, a: 0 },
-          { name: "Player", agent: "Jett", k: 0, d: 0, a: 0 },
-          { name: "Player", agent: "Jett", k: 0, d: 0, a: 0 },
-          { name: "Player", agent: "Jett", k: 0, d: 0, a: 0 },
-          { name: "Player", agent: "Jett", k: 0, d: 0, a: 0 }
-        ];
-      };
-      return { left: makeTeam(), right: makeTeam() };
+    function makeDefaultTeam() {
+      var arr = [];
+      for (var i = 0; i < 5; i++) {
+        arr.push({ name: "Player", agent: "Jett", k: 0, d: 0, a: 0 });
+      }
+      return arr;
     }
 
-    function loadLocalBackup() {
+    function loadBackup() {
       try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed && Array.isArray(parsed.left) && Array.isArray(parsed.right)) {
-            return parsed;
-          }
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          var obj = JSON.parse(raw);
+          if (obj && Array.isArray(obj.left) && Array.isArray(obj.right)) return obj;
         }
       } catch (e) {}
-      return null;
+      return { left: makeDefaultTeam(), right: makeDefaultTeam() };
     }
 
-    function saveLocalBackup(data) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      } catch (e) {}
+    function saveBackup(data) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
     }
 
-    let currentData = loadLocalBackup() || createDefaultData();
+    var currentData = loadBackup();
 
     function setStatus(msg) {
-      const el = document.getElementById("status-msg");
+      var el = document.getElementById("status-msg");
       if (el) el.textContent = msg;
     }
 
     function toCsvUrl(rawUrl) {
-      const url = (rawUrl || "").trim();
+      var url = (rawUrl || "").trim();
       if (!url) return "";
-      if (url.indexOf("output=csv") !== -1 || url.indexOf("tqx=out:csv") !== -1) {
-        return url;
-      }
-      const match = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-      if (match) {
-        const gidMatch = url.match(/[#&?]gid=([0-9]+)/);
-        const gidParam = gidMatch ? "&gid=" + gidMatch[1] : "";
-        return "https://docs.google.com/spreadsheets/d/" + match[1] + "/gviz/tq?tqx=out:csv" + gidParam;
+      if (url.indexOf("output=csv") !== -1 || url.indexOf("tqx=out:csv") !== -1) return url;
+      var m = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (m) {
+        var g = url.match(/[#&?]gid=([0-9]+)/);
+        return "https://docs.google.com/spreadsheets/d/" + m[1] + "/gviz/tq?tqx=out:csv" + (g ? "&gid=" + g[1] : "");
       }
       return url;
     }
 
-    async function loadSheetData(inputUrl) {
-      const targetUrl = toCsvUrl(inputUrl);
+    function loadSheetData(inputUrl) {
+      var targetUrl = toCsvUrl(inputUrl);
       if (!targetUrl) {
         setStatus("スプレッドシートのURLを入力してください");
         return;
       }
       setStatus("スプレッドシート読込中...");
-      try {
-        const sep = targetUrl.indexOf("?") !== -1 ? "&" : "?";
-        const res = await fetch(targetUrl + sep + "t=" + Date.now());
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const csvText = await res.text();
-        const lines = csvText.trim().split(/\r?\n/).slice(1);
-
-        rosterList = [];
-        for (let i = 0; i < lines.length; i++) {
-          const cols = lines[i].split(",").map(function(s) {
-            return s.replace(/^"|"$/g, "").trim();
-          });
-          if (cols[1]) {
-            rosterList.push({
-              team: cols[0] || "",
-              player: cols[1],
-              agent: cols[2] || ""
+      var sep = targetUrl.indexOf("?") !== -1 ? "&" : "?";
+      fetch(targetUrl + sep + "t=" + Date.now())
+        .then(function(res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.text();
+        })
+        .then(function(csvText) {
+          var lines = csvText.trim().split(/\r?\n/).slice(1);
+          rosterList = [];
+          for (var i = 0; i < lines.length; i++) {
+            var cols = lines[i].split(",").map(function(s) {
+              return s.replace(/^"|"$/g, "").trim();
             });
+            if (cols[1]) {
+              rosterList.push({ team: cols[0] || "", player: cols[1], agent: cols[2] || "" });
+            }
           }
-        }
-
-        try {
-          localStorage.setItem(SHEET_URL_KEY, inputUrl.trim());
-        } catch (e) {}
-
-        setStatus("スプレッドシート読込完了（選手 " + rosterList.length + "件）");
-        if (!isObsMode) renderEditors();
-      } catch (e) {
-        setStatus("スプレッドシート読込失敗（公開設定・URLを確認してください）");
-      }
+          try { localStorage.setItem(SHEET_URL_KEY, inputUrl.trim()); } catch (e) {}
+          setStatus("スプレッドシート読込完了（選手 " + rosterList.length + "件）");
+          if (!isObsMode) renderEditors();
+        })
+        .catch(function() {
+          setStatus("スプレッドシート読込失敗（公開設定・URLを確認してください）");
+        });
     }
 
-    function scheduleSyncToNtfy(immediate) {
+    function scheduleSync(immediate) {
       renderOverlay(currentData);
-      saveLocalBackup(currentData);
+      saveBackup(currentData);
       if (syncTimer) clearTimeout(syncTimer);
       if (immediate) {
         postToNtfy();
@@ -458,47 +209,43 @@
       }
     }
 
-    async function postToNtfy() {
-      try {
-        const payload = {
-          type: "kda_result",
-          sender: CLIENT_ID,
-          timestamp: Date.now(),
-          data: currentData
-        };
-        const res = await fetch(NTFY_TOPIC_URL, {
-          method: "POST",
-          body: JSON.stringify(payload)
+    function postToNtfy() {
+      var payload = JSON.stringify({
+        type: "kda_result",
+        sender: CLIENT_ID,
+        timestamp: Date.now(),
+        data: currentData
+      });
+      fetch(NTFY_TOPIC_URL, { method: "POST", body: payload })
+        .then(function(res) {
+          if (res.ok) {
+            setStatus("OBS同期完了 (" + new Date().toLocaleTimeString("ja-JP") + ")");
+          } else {
+            setStatus("ntfy送信エラー");
+          }
+        })
+        .catch(function() {
+          setStatus("通信エラー");
         });
-        if (res.ok) {
-          setStatus("OBS同期完了 (" + new Date().toLocaleTimeString("ja-JP") + ")");
-        } else {
-          setStatus("ntfy送信エラー");
-        }
-      } catch (e) {
-        setStatus("通信エラー");
-      }
     }
 
     function startNtfyListener() {
       try {
-        const eventSource = new EventSource(NTFY_TOPIC_URL + "/sse?since=1");
-        eventSource.onmessage = function(event) {
+        var es = new EventSource(NTFY_TOPIC_URL + "/sse?since=1");
+        es.onmessage = function(event) {
           try {
-            const envelope = JSON.parse(event.data);
-            if (!envelope || !envelope.message) return;
-            const parsed = JSON.parse(envelope.message);
+            var env = JSON.parse(event.data);
+            if (!env || !env.message) return;
+            var parsed = JSON.parse(env.message);
             if (parsed && parsed.type === "kda_result" && parsed.data &&
                 Array.isArray(parsed.data.left) && Array.isArray(parsed.data.right)) {
-              const isFromSelf = parsed.sender === CLIENT_ID;
+              var fromSelf = parsed.sender === CLIENT_ID;
               currentData = parsed.data;
-              saveLocalBackup(currentData);
+              saveBackup(currentData);
               renderOverlay(currentData);
-              if (!isObsMode && !isFromSelf) {
-                const tag = document.activeElement ? document.activeElement.tagName : "";
-                if (tag !== "INPUT" && tag !== "SELECT") {
-                  renderEditors();
-                }
+              if (!isObsMode && !fromSelf) {
+                var tag = document.activeElement ? document.activeElement.tagName : "";
+                if (tag !== "INPUT" && tag !== "SELECT") renderEditors();
                 setStatus("他端末からの更新を受信しました");
               }
             }
@@ -507,45 +254,43 @@
       } catch (e) {}
     }
 
-    function getAgentImagePath(agentName) {
+    function getImgPath(agentName) {
       if (!agentName) return "";
-      const clean = agentName.trim();
-      if (/\.(png|jpg|jpeg|webp|gif|svg)$/i.test(clean)) {
-        return IMAGE_DIR + clean;
-      }
+      var clean = agentName.trim();
+      if (/\.(png|jpg|jpeg|webp|gif|svg)$/i.test(clean)) return IMAGE_DIR + clean;
       return IMAGE_DIR + clean + IMAGE_EXT;
     }
 
-    function getFaceFocusStyle(agentName) {
-      const base = (agentName || "")
-        .trim()
-        .replace(/\.(png|jpg|jpeg|webp|gif|svg)$/i, "")
-        .toLowerCase();
-      const cfg = AGENT_FACE_CONFIG[base] || DEFAULT_FACE_FOCUS;
-      return "object-position:" + cfg.pos + ";transform-origin:" + cfg.pos + ";transform:scale(" + cfg.scale + ");";
+    function getFaceStyle(agentName) {
+      var base = (agentName || "").trim().replace(/\.(png|jpg|jpeg|webp|gif|svg)$/i, "").toLowerCase();
+      var pos = FACE_POS[base] || "55% 18%";
+      var scale = FACE_SCALE[base] || 2.5;
+      return "object-position:" + pos + ";transform-origin:" + pos + ";transform:scale(" + scale + ");";
     }
 
-    function escapeHtml(str) {
+    function esc(str) {
       return String(str).replace(/[&<>"']/g, function(m) {
         return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m];
       });
     }
 
     function renderOverlay(data) {
-      ["left", "right"].forEach(function(side) {
-        const container = document.getElementById("team-" + side);
-        if (!container) return;
+      var sides = ["left", "right"];
+      for (var s = 0; s < sides.length; s++) {
+        var side = sides[s];
+        var container = document.getElementById("team-" + side);
+        if (!container) continue;
         container.innerHTML = "";
-        const list = data[side] || [];
-        for (let i = 0; i < list.length; i++) {
-          const p = list[i];
-          const row = document.createElement("div");
+        var list = data[side] || [];
+        for (var i = 0; i < list.length; i++) {
+          var p = list[i];
+          var row = document.createElement("div");
           row.className = "player-row";
           row.innerHTML =
             '<div class="agent-icon-wrap">' +
-              '<img class="agent-icon" style="' + getFaceFocusStyle(p.agent) + '" src="' + escapeHtml(getAgentImagePath(p.agent)) + '" alt="' + escapeHtml(p.agent) + '" onerror="this.style.visibility=\'hidden\'">' +
+              '<img class="agent-icon" style="' + getFaceStyle(p.agent) + '" src="' + esc(getImgPath(p.agent)) + '" alt="' + esc(p.agent) + '" onerror="this.style.visibility=\'hidden\'">' +
             '</div>' +
-            '<div class="player-name">' + escapeHtml(p.name) + '</div>' +
+            '<div class="player-name">' + esc(p.name) + '</div>' +
             '<div class="kda-box">' +
               (Number(p.k) || 0) + '<span class="kda-slash">/</span>' +
               (Number(p.d) || 0) + '<span class="kda-slash">/</span>' +
@@ -553,115 +298,123 @@
             '</div>';
           container.appendChild(row);
         }
-      });
+      }
     }
 
     function renderEditors() {
-      ["left", "right"].forEach(function(side) {
-        const container = document.getElementById("editor-" + side);
-        if (!container) return;
-        container.innerHTML = "";
-        const list = currentData[side] || [];
+      var sides = ["left", "right"];
+      for (var s = 0; s < sides.length; s++) {
+        (function(side) {
+          var container = document.getElementById("editor-" + side);
+          if (!container) return;
+          container.innerHTML = "";
+          var list = currentData[side] || [];
 
-        for (let idx = 0; idx < list.length; idx++) {
-          const p = list[idx];
-          const row = document.createElement("div");
-          row.className = "editor-row";
+          for (var idx = 0; idx < list.length; idx++) {
+            (function(idx) {
+              var p = list[idx];
+              var row = document.createElement("div");
+              row.className = "editor-row";
 
-          const playerSelect = document.createElement("select");
-          playerSelect.className = "player-select";
-          const defaultOpt = document.createElement("option");
-          defaultOpt.value = "";
-          defaultOpt.textContent = p.name && p.name !== "Player" ? p.name : "-- 選手選択 --";
-          playerSelect.appendChild(defaultOpt);
+              var playerSelect = document.createElement("select");
+              playerSelect.className = "player-select";
+              var defOpt = document.createElement("option");
+              defOpt.value = "";
+              defOpt.textContent = p.name && p.name !== "Player" ? p.name : "-- 選手選択 --";
+              playerSelect.appendChild(defOpt);
 
-          for (let rIdx = 0; rIdx < rosterList.length; rIdx++) {
-            const r = rosterList[rIdx];
-            const opt = document.createElement("option");
-            opt.value = JSON.stringify(r);
-            opt.textContent = r.team ? "[" + r.team + "] " + r.player : r.player;
-            if (r.player === p.name) opt.selected = true;
-            playerSelect.appendChild(opt);
-          }
-
-          const agentSelect = document.createElement("select");
-          agentSelect.className = "agent-select";
-          let matched = false;
-          const cleanAgent = (p.agent || "").trim().replace(/\.(png|jpg|jpeg|webp|gif|svg)$/i, "");
-
-          for (let gIdx = 0; gIdx < AGENT_GROUPS.length; gIdx++) {
-            const group = AGENT_GROUPS[gIdx];
-            const optGroup = document.createElement("optgroup");
-            optGroup.label = group.role;
-            for (let aIdx = 0; aIdx < group.agents.length; aIdx++) {
-              const ag = group.agents[aIdx];
-              const opt = document.createElement("option");
-              opt.value = ag.file;
-              opt.textContent = ag.label;
-              if (ag.file.toLowerCase() === cleanAgent.toLowerCase()) {
-                opt.selected = true;
-                matched = true;
+              for (var rIdx = 0; rIdx < rosterList.length; rIdx++) {
+                var r = rosterList[rIdx];
+                var opt = document.createElement("option");
+                opt.value = JSON.stringify(r);
+                opt.textContent = r.team ? "[" + r.team + "] " + r.player : r.player;
+                if (r.player === p.name) opt.selected = true;
+                playerSelect.appendChild(opt);
               }
-              optGroup.appendChild(opt);
-            }
-            agentSelect.appendChild(optGroup);
-          }
 
-          if (!matched && cleanAgent) {
-            const customOpt = document.createElement("option");
-            customOpt.value = p.agent;
-            customOpt.textContent = cleanAgent;
-            customOpt.selected = true;
-            agentSelect.prepend(customOpt);
-          }
+              var agentSelect = document.createElement("select");
+              agentSelect.className = "agent-select";
+              var matched = false;
+              var cleanAgent = (p.agent || "").trim().replace(/\.(png|jpg|jpeg|webp|gif|svg)$/i, "");
 
-          playerSelect.addEventListener("change", function(e) {
-            if (!e.target.value) return;
-            const selected = JSON.parse(e.target.value);
-            currentData[side][idx].name = selected.player;
-            if (selected.agent) {
-              let nextAgent = selected.agent;
-              for (let k = 0; k < ALL_AGENTS.length; k++) {
-                if (ALL_AGENTS[k].file.toLowerCase() === selected.agent.toLowerCase()) {
-                  nextAgent = ALL_AGENTS[k].file;
-                  break;
+              for (var gIdx = 0; gIdx < ROLE_LIST.length; gIdx++) {
+                var optGroup = document.createElement("optgroup");
+                optGroup.label = ROLE_LIST[gIdx][0];
+                var agNames = ROLE_LIST[gIdx][1].split(",");
+                for (var aIdx = 0; aIdx < agNames.length; aIdx++) {
+                  var fileVal = agNames[aIdx];
+                  var optAg = document.createElement("option");
+                  optAg.value = fileVal;
+                  optAg.textContent = fileVal === "KAYO" ? "KAY/O" : fileVal;
+                  if (fileVal.toLowerCase() === cleanAgent.toLowerCase()) {
+                    optAg.selected = true;
+                    matched = true;
+                  }
+                  optGroup.appendChild(optAg);
                 }
+                agentSelect.appendChild(optGroup);
               }
-              currentData[side][idx].agent = nextAgent;
-              agentSelect.value = nextAgent;
-            }
-            scheduleSyncToNtfy(true);
-          });
 
-          agentSelect.addEventListener("change", function(e) {
-            currentData[side][idx].agent = e.target.value;
-            scheduleSyncToNtfy(true);
-          });
+              if (!matched && cleanAgent) {
+                var customOpt = document.createElement("option");
+                customOpt.value = p.agent;
+                customOpt.textContent = cleanAgent;
+                customOpt.selected = true;
+                agentSelect.prepend(customOpt);
+              }
 
-          row.appendChild(playerSelect);
-          row.appendChild(agentSelect);
+              playerSelect.addEventListener("change", function(e) {
+                if (!e.target.value) return;
+                var sel = JSON.parse(e.target.value);
+                currentData[side][idx].name = sel.player;
+                if (sel.agent) {
+                  var nextAgent = sel.agent;
+                  for (var k = 0; k < ALL_AGENTS.length; k++) {
+                    if (ALL_AGENTS[k].toLowerCase() === sel.agent.toLowerCase()) {
+                      nextAgent = ALL_AGENTS[k];
+                      break;
+                    }
+                  }
+                  currentData[side][idx].agent = nextAgent;
+                  agentSelect.value = nextAgent;
+                }
+                scheduleSync(true);
+              });
 
-          ["k", "d", "a"].forEach(function(stat) {
-            const label = document.createElement("span");
-            label.className = "stat-label";
-            label.textContent = stat.toUpperCase();
+              agentSelect.addEventListener("change", function(e) {
+                currentData[side][idx].agent = e.target.value;
+                scheduleSync(true);
+              });
 
-            const numInput = document.createElement("input");
-            numInput.type = "number";
-            numInput.min = 0;
-            numInput.value = p[stat];
-            numInput.addEventListener("input", function(e) {
-              currentData[side][idx][stat] = parseInt(e.target.value, 10) || 0;
-              scheduleSyncToNtfy(false);
-            });
+              row.appendChild(playerSelect);
+              row.appendChild(agentSelect);
 
-            row.appendChild(label);
-            row.appendChild(numInput);
-          });
+              var stats = ["k", "d", "a"];
+              for (var st = 0; st < stats.length; st++) {
+                (function(stat) {
+                  var label = document.createElement("span");
+                  label.className = "stat-label";
+                  label.textContent = stat.toUpperCase();
 
-          container.appendChild(row);
-        }
-      });
+                  var numInput = document.createElement("input");
+                  numInput.type = "number";
+                  numInput.min = 0;
+                  numInput.value = p[stat];
+                  numInput.addEventListener("input", function(e) {
+                    currentData[side][idx][stat] = parseInt(e.target.value, 10) || 0;
+                    scheduleSync(false);
+                  });
+
+                  row.appendChild(label);
+                  row.appendChild(numInput);
+                })(stats[st]);
+              }
+
+              container.appendChild(row);
+            })(idx);
+          }
+        })(sides[s]);
+      }
     }
 
     renderOverlay(currentData);
@@ -670,12 +423,9 @@
     if (!isObsMode) {
       renderEditors();
 
-      const sheetInput = document.getElementById("sheet-url-input");
-      let savedSheet = "";
-      try {
-        savedSheet = localStorage.getItem(SHEET_URL_KEY) || "";
-      } catch (e) {}
-
+      var sheetInput = document.getElementById("sheet-url-input");
+      var savedSheet = "";
+      try { savedSheet = localStorage.getItem(SHEET_URL_KEY) || ""; } catch (e) {}
       if (savedSheet) {
         sheetInput.value = savedSheet;
         loadSheetData(savedSheet);
@@ -684,21 +434,20 @@
       document.getElementById("reload-sheet-btn").addEventListener("click", function() {
         loadSheetData(sheetInput.value);
       });
-
       document.getElementById("force-sync-btn").addEventListener("click", function() {
-        scheduleSyncToNtfy(true);
+        scheduleSync(true);
       });
-
       document.getElementById("reset-kda-btn").addEventListener("click", function() {
-        ["left", "right"].forEach(function(side) {
-          for (let i = 0; i < currentData[side].length; i++) {
-            currentData[side][i].k = 0;
-            currentData[side][i].d = 0;
-            currentData[side][i].a = 0;
+        var sides = ["left", "right"];
+        for (var s = 0; s < sides.length; s++) {
+          for (var i = 0; i < currentData[sides[s]].length; i++) {
+            currentData[sides[s]][i].k = 0;
+            currentData[sides[s]][i].d = 0;
+            currentData[sides[s]][i].a = 0;
           }
-        });
+        }
         renderEditors();
-        scheduleSyncToNtfy(true);
+        scheduleSync(true);
       });
     }
   </script>
