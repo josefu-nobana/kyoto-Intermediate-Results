@@ -200,13 +200,25 @@
       font-size: 13px;
     }
 
+    .editor-row optgroup {
+      background: #1e293b;
+      color: #94a3b8;
+      font-style: normal;
+      font-weight: bold;
+    }
+
+    .editor-row option {
+      background: #0f172a;
+      color: #ffffff;
+    }
+
     .editor-row select.player-select {
       flex: 1;
       min-width: 110px;
     }
 
     .editor-row select.agent-select {
-      width: 105px;
+      width: 115px;
     }
 
     .editor-row input[type="number"] {
@@ -273,37 +285,62 @@
       appId: "1:000000000000:web:000000000000"
     };
 
-    // プルダウンに表示するキャラ一覧
+    // ロール別キャラ一覧
     // file: imagesフォルダ内の画像ファイル名（拡張子なし） / label: プルダウンの表示名
-    const AGENT_LIST = [
-      { file: "Astra",     label: "Astra" },
-      { file: "Breach",    label: "Breach" },
-      { file: "Brimstone", label: "Brimstone" },
-      { file: "Chamber",   label: "Chamber" },
-      { file: "Clove",     label: "Clove" },
-      { file: "Cypher",    label: "Cypher" },
-      { file: "Deadlock",  label: "Deadlock" },
-      { file: "Fade",      label: "Fade" },
-      { file: "Gekko",     label: "Gekko" },
-      { file: "Harbor",    label: "Harbor" },
-      { file: "Iso",       label: "Iso" },
-      { file: "Jett",      label: "Jett" },
-      { file: "KAYO",      label: "KAY/O" },
-      { file: "Killjoy",   label: "Killjoy" },
-      { file: "Neon",      label: "Neon" },
-      { file: "Omen",      label: "Omen" },
-      { file: "Phoenix",   label: "Phoenix" },
-      { file: "Raze",      label: "Raze" },
-      { file: "Reyna",     label: "Reyna" },
-      { file: "Sage",      label: "Sage" },
-      { file: "Skye",      label: "Skye" },
-      { file: "Sova",      label: "Sova" },
-      { file: "Tejo",      label: "Tejo" },
-      { file: "Viper",     label: "Viper" },
-      { file: "Vyse",      label: "Vyse" },
-      { file: "Waylay",    label: "Waylay" },
-      { file: "Yoru",      label: "Yoru" }
+    const AGENT_GROUPS = [
+      {
+        role: "デュエリスト",
+        agents: [
+          { file: "Iso",     label: "Iso" },
+          { file: "Jett",    label: "Jett" },
+          { file: "Neon",    label: "Neon" },
+          { file: "Phoenix", label: "Phoenix" },
+          { file: "Raze",    label: "Raze" },
+          { file: "Reyna",   label: "Reyna" },
+          { file: "Waylay",  label: "Waylay" },
+          { file: "Yoru",    label: "Yoru" }
+          { file: "Hash",    label: "Hash" }
+        ]
+      },
+      {
+        role: "イニシエーター",
+        agents: [
+          { file: "Breach", label: "Breach" },
+          { file: "Fade",   label: "Fade" },
+          { file: "Gekko",  label: "Gekko" },
+          { file: "KAYO",   label: "KAY/O" },
+          { file: "Skye",   label: "Skye" },
+          { file: "Sova",   label: "Sova" },
+          { file: "Tejo",   label: "Tejo" }
+        ]
+      },
+      {
+        role: "コントローラー",
+        agents: [
+          { file: "Astra",     label: "Astra" },
+          { file: "Brimstone", label: "Brimstone" },
+          { file: "Clove",     label: "Clove" },
+          { file: "Harbor",    label: "Harbor" },
+          { file: "Omen",      label: "Omen" },
+          { file: "Viper",     label: "Viper" }
+          { file: "Miks",     label: "Miks" }
+        ]
+      },
+      {
+        role: "センチネル",
+        agents: [
+          { file: "Chamber",  label: "Chamber" },
+          { file: "Cypher",   label: "Cypher" },
+          { file: "Deadlock", label: "Deadlock" },
+          { file: "Killjoy",  label: "Killjoy" },
+          { file: "Sage",     label: "Sage" },
+          { file: "Vyse",     label: "Vyse" }
+          { file: "Veto",     label: "Veto" }
+        ]
+      }
     ];
+
+    const ALL_AGENTS = AGENT_GROUPS.flatMap(group => group.agents);
 
     // キャラごとの顔の位置・拡大率の微調整（キーは小文字で指定）
     // pos: "横% 縦%"（顔の中心位置）、scale: 拡大倍率
@@ -335,8 +372,8 @@
 
     // 初期データ（左右5名ずつ）
     let currentData = {
-      left: Array.from({ length: 5 }, () => ({ name: "Player", agent: "Astra", k: 0, d: 0, a: 0 })),
-      right: Array.from({ length: 5 }, () => ({ name: "Player", agent: "Astra", k: 0, d: 0, a: 0 }))
+      left: Array.from({ length: 5 }, () => ({ name: "Player", agent: "Jett", k: 0, d: 0, a: 0 })),
+      right: Array.from({ length: 5 }, () => ({ name: "Player", agent: "Jett", k: 0, d: 0, a: 0 }))
     };
 
     // スプレッドシート(CSV)から選手名簿を取得
@@ -355,7 +392,7 @@
           return {
             team: cols[0] || "",
             player: cols[1] || "",
-            agent: cols[2] || "Astra"
+            agent: cols[2] || ""
           };
         }).filter(item => item.player);
 
@@ -437,7 +474,7 @@
             playerSelect.appendChild(opt);
           });
 
-          // 2. キャラ選択プルダウン
+          // 2. ロール別キャラ選択プルダウン
           const agentSelect = document.createElement('select');
           agentSelect.className = 'agent-select';
           agentSelect.title = '使用キャラを選択';
@@ -445,15 +482,22 @@
           let matchedInList = false;
           const currentAgentClean = (p.agent || "").trim().replace(/\.(png|jpg|jpeg|webp|gif|svg)$/i, "");
 
-          AGENT_LIST.forEach(ag => {
-            const opt = document.createElement('option');
-            opt.value = ag.file;
-            opt.textContent = ag.label;
-            if (ag.file.toLowerCase() === currentAgentClean.toLowerCase()) {
-              opt.selected = true;
-              matchedInList = true;
-            }
-            agentSelect.appendChild(opt);
+          AGENT_GROUPS.forEach(group => {
+            const optGroup = document.createElement('optgroup');
+            optGroup.label = group.role;
+
+            group.agents.forEach(ag => {
+              const opt = document.createElement('option');
+              opt.value = ag.file;
+              opt.textContent = ag.label;
+              if (ag.file.toLowerCase() === currentAgentClean.toLowerCase()) {
+                opt.selected = true;
+                matchedInList = true;
+              }
+              optGroup.appendChild(opt);
+            });
+
+            agentSelect.appendChild(optGroup);
           });
 
           // リスト外のキャラ名が設定されていた場合も選択肢に追加して保持
@@ -473,7 +517,7 @@
 
             // スプレッドシート側にキャラ指定があればキャラプルダウンも連動
             if (selected.agent) {
-              const found = AGENT_LIST.find(a => a.file.toLowerCase() === selected.agent.toLowerCase());
+              const found = ALL_AGENTS.find(a => a.file.toLowerCase() === selected.agent.toLowerCase());
               const nextAgent = found ? found.file : selected.agent;
               currentData[side][idx].agent = nextAgent;
               agentSelect.value = nextAgent;
