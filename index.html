@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Match Result Overlay</title>
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', 'Noto Sans JP', sans-serif;
+    }
+
+    body {
+      background-color: #1a1e24; /* 操作画面閲覧時の仮背景 */
+      color: #ffffff;
+    }
+
+    /* ?obs 付与時のスタイル（背景完全透過＆コントロールパネル非表示） */
+    body.obs-mode {
+      background-color: transparent !important;
+      overflow: hidden;
+    }
+    body.obs-mode #control-panel {
+      display: none !important;
+    }
+
+    /* オーバーレイ全体（枠線・背景なし） */
+    #overlay-container {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      padding: 20px;
+      width: 1100px;
+      margin: 0 auto;
+      background: transparent;
+    }
+
+    .team-column {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 500px;
+      background: transparent;
+    }
+
+    /* 選手1人分の行（背景・枠線すべてなし） */
+    .player-row {
+      display: flex;
+      align-items: center;
+      height: 54px;
+      padding: 0 8px;
+      background: transparent;
+      border: none;
+    }
+
+    /* 右チームは左右反転レイアウト */
+    .right-team .player-row {
+      flex-direction: row-reverse;
+    }
+
+    /* キャラ画像の切り抜き枠（はみ出し防止・枠線なし） */
+    .agent-icon-wrap {
+      width: 48px;
+      height: 48px;
+      overflow: hidden;
+      flex-shrink: 0;
+      position: relative;
+      background: transparent;
+      border: none;
+    }
+
+    /* キャラ画像（立ち絵から顔の部分だけを拡大表示） */
+    .agent-icon {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 55% 18%;
+      transform: scale(2.5);
+      transform-origin: 55% 18%;
+      background: transparent;
+      border: none;
+    }
+
+    /* 選手名（配信画面上で視認しやすいよう文字のみ軽い影を付与） */
+    .player-name {
+      flex: 1;
+      font-size: 20px;
+      font-weight: 700;
+      padding: 0 16px;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
+    }
+
+    .right-team .player-name {
+      text-align: right;
+    }
+
+    /* K/D/A 数字部分 */
+    .kda-box {
+      font-size: 21px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 1px;
+      color: #ffffff;
+      flex-shrink: 0;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
+    }
+
+    .kda-slash {
+      color: rgba(255, 255, 255, 0.65);
+      margin: 0 5px;
+      font-weight: 400;
+    }
+
+    /* コントロールパネル（操作画面用） */
+    #control-panel {
+      max-width: 1100px;
+      margin: 20px auto;
+      background: #252a34;
+      padding: 20px;
+      border-radius: 8px;
+      border: 1px solid #3f4756;
+    }
+
+    #control-panel h2 {
+      font-size: 18px;
+      margin-bottom: 10px;
+    }
+
+    #control-panel h3 {
+      font-size: 15px;
+      margin-bottom: 10px;
+      color: #cbd5e1;
+    }
+
+    .panel-actions {
+      margin: 12px 0 20px;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 13px;
+    }
+    button:hover {
+      background: #1d4ed8;
+    }
+    button.btn-reset {
+      background: #475569;
+    }
+    button.btn-reset:hover {
+      background: #334155;
+    }
+
+    #status-msg {
+      font-size: 13px;
+      color: #94a3b8;
+    }
+
+    .teams-editor {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .editor-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      background: #1e222b;
+      padding: 8px;
+      border-radius: 4px;
+    }
+
+    .editor-row select,
+    .editor-row input {
+      background: #0f172a;
+      color: white;
+      border: 1px solid #475569;
+      padding: 6px;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+
+    .editor-row select {
+      flex: 1;
+      min-width: 110px;
+    }
+
+    .editor-row input[type="text"] {
+      width: 95px;
+    }
+
+    .editor-row input[type="number"] {
+      width: 52px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- OBS表示用リザルトオーバーレイ（画像・名前・数字以外は完全透過） -->
+  <div id="overlay-container">
+    <div class="team-column left-team" id="team-left"></div>
+    <div class="team-column right-team" id="team-right"></div>
+  </div>
+
+  <!-- 操作用コントロールパネル（?obs がある場合は非表示） -->
+  <div id="control-panel">
+    <h2>配信リザルト コントロールパネル</h2>
+    <div class="panel-actions">
+      <button id="reload-sheet-btn">スプレッドシートから選手名再読込</button>
+      <button id="reset-kda-btn" class="btn-reset">全K/D/Aを0にリセット</button>
+      <span id="status-msg">初期化中...</span>
+    </div>
+
+    <div class="teams-editor">
+      <div class="editor-box">
+        <h3>左チーム (LEFT)</h3>
+        <div id="editor-left"></div>
+      </div>
+      <div class="editor-box">
+        <h3>右チーム (RIGHT)</h3>
+        <div id="editor-right"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 設定エリア（ここをご自身の環境に合わせて書き換えてください）
+    // ==========================================
+
+    // 用意したキャラ画像のフォルダパスと拡張子
+    // 例: "./images/" と ".png" の場合、「Astra」と指定すると "./images/Astra.png" を読み込みます
+    const IMAGE_DIR = "./images/";
+    const IMAGE_EXT = ".png";
+
+    // Googleスプレッドシートの「ウェブに公開（CSV形式）」のURL
+    const SHEET_CSV_URL = "ここにスプレッドシートのCSV公開URLを貼る";
+
+    // Firebase Realtime Databaseの設定（Firebaseコンソールからコピー）
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
+      projectId: "YOUR_PROJECT",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "000000000000",
+      appId: "1:000000000000:web:000000000000"
+    };
+
+    // キャラごとの顔の位置・拡大率の微調整（小文字で指定）
+    // pos: "横% 縦%"（顔の中心位置）、scale: 拡大倍率
+    const DEFAULT_FACE_FOCUS = { pos: "55% 18%", scale: 2.5 };
+    const AGENT_FACE_CONFIG = {
+      astra: { pos: "60% 18%", scale: 2.6 },
+      jett:  { pos: "50% 16%", scale: 2.5 },
+      reyna: { pos: "50% 16%", scale: 2.5 }
+      // 他のキャラも顔の位置を微調整したい場合はここに追記できます
+    };
+
+    // ==========================================
+    // 2. ?obs パラメータの判定
+    // ==========================================
+    const urlParams = new URLSearchParams(window.location.search);
+    const isObsMode = urlParams.has('obs');
+    if (isObsMode) {
+      document.body.classList.add('obs-mode');
+    }
+
+    // ==========================================
+    // 3. Firebase初期化とデータ管理
+    // ==========================================
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const matchRef = db.ref('live_match_result');
+
+    let rosterList = []; // スプレッドシートから取得した選手リスト
+
+    // 初期データ（左右5名ずつ）
+    let currentData = {
+      left: Array.from({ length: 5 }, () => ({ name: "Player", agent: "Astra", k: 0, d: 0, a: 0 })),
+      right: Array.from({ length: 5 }, () => ({ name: "Player", agent: "Astra", k: 0, d: 0, a: 0 }))
+    };
+
+    // スプレッドシート(CSV)から選手名簿を取得
+    async function loadSheetData() {
+      const statusEl = document.getElementById('status-msg');
+      if (statusEl) statusEl.textContent = "スプレッドシート読込中...";
+      try {
+        const separator = SHEET_CSV_URL.includes('?') ? '&' : '?';
+        const res = await fetch(`${SHEET_CSV_URL}${separator}t=${Date.now()}`);
+        if (!res.ok) throw new Error("HTTPエラー");
+        const csvText = await res.text();
+        const lines = csvText.trim().split(/\r?\n/).slice(1); // 1行目(ヘッダー)を除外
+
+        rosterList = lines.map(line => {
+          const cols = line.split(',').map(s => s.replace(/^"|"$/g, '').trim());
+          return {
+            team: cols[0] || "",
+            player: cols[1] || "",
+            agent: cols[2] || "Astra"
+          };
+        }).filter(item => item.player);
+
+        if (statusEl) statusEl.textContent = `読込完了（選手データ ${rosterList.length}件）`;
+        if (!isObsMode) renderEditors();
+      } catch (e) {
+        if (statusEl) statusEl.textContent = "スプレッドシート読込失敗（CSV公開URLを確認してください）";
+      }
+    }
+
+    // 画像パス生成（すでに拡張子が含まれている場合はそのまま、なければフォルダと拡張子を付与）
+    function getAgentImagePath(agentName) {
+      if (!agentName) return "";
+      const cleanName = agentName.trim();
+      if (/\.(png|jpg|jpeg|webp|gif|svg)$/i.test(cleanName)) {
+        return `${IMAGE_DIR}${cleanName}`;
+      }
+      return `${IMAGE_DIR}${cleanName}${IMAGE_EXT}`;
+    }
+
+    // キャラ名に応じた顔フォーカス設定を取得
+    function getFaceFocusStyle(agentName) {
+      const baseName = (agentName || "")
+        .trim()
+        .replace(/\.(png|jpg|jpeg|webp|gif|svg)$/i, "")
+        .toLowerCase();
+      const cfg = AGENT_FACE_CONFIG[baseName] || DEFAULT_FACE_FOCUS;
+      return `object-position: ${cfg.pos}; transform-origin: ${cfg.pos}; transform: scale(${cfg.scale});`;
+    }
+
+    // ==========================================
+    // 4. 画面描画処理
+    // ==========================================
+    function renderOverlay(data) {
+      ['left', 'right'].forEach(side => {
+        const container = document.getElementById(`team-${side}`);
+        container.innerHTML = '';
+        (data[side] || []).forEach(p => {
+          const imgSrc = getAgentImagePath(p.agent);
+          const faceStyle = getFaceFocusStyle(p.agent);
+          const row = document.createElement('div');
+          row.className = 'player-row';
+          row.innerHTML = `
+            <div class="agent-icon-wrap">
+              <img class="agent-icon" style="${faceStyle}" src="${escapeHtml(imgSrc)}" alt="${escapeHtml(p.agent)}" onerror="this.style.visibility='hidden'">
+            </div>
+            <div class="player-name">${escapeHtml(p.name)}</div>
+            <div class="kda-box">
+              ${Number(p.k) || 0}<span class="kda-slash">/</span>${Number(p.d) || 0}<span class="kda-slash">/</span>${Number(p.a) || 0}
+            </div>
+          `;
+          container.appendChild(row);
+        });
+      });
+    }
+
+    function renderEditors() {
+      ['left', 'right'].forEach(side => {
+        const container = document.getElementById(`editor-${side}`);
+        container.innerHTML = '';
+
+        currentData[side].forEach((p, idx) => {
+          const row = document.createElement('div');
+          row.className = 'editor-row';
+
+          // 選手選択プルダウン（スプレッドシート由来）
+          const select = document.createElement('select');
+          const defaultOpt = document.createElement('option');
+          defaultOpt.value = "";
+          defaultOpt.textContent = p.name && p.name !== "Player" ? p.name : "-- 選手選択 --";
+          select.appendChild(defaultOpt);
+
+          rosterList.forEach(r => {
+            const opt = document.createElement('option');
+            opt.value = JSON.stringify(r);
+            opt.textContent = r.team ? `[${r.team}] ${r.player}` : r.player;
+            if (r.player === p.name) opt.selected = true;
+            select.appendChild(opt);
+          });
+
+          // 画像ファイル名入力欄（例: Astra, Jett など）
+          const agentInput = document.createElement('input');
+          agentInput.type = 'text';
+          agentInput.placeholder = '画像ファイル名';
+          agentInput.title = 'imagesフォルダ内の画像ファイル名（拡張子なし可）';
+          agentInput.value = p.agent;
+
+          select.addEventListener('change', (e) => {
+            if (!e.target.value) return;
+            const selected = JSON.parse(e.target.value);
+            currentData[side][idx].name = selected.player;
+            currentData[side][idx].agent = selected.agent;
+            agentInput.value = selected.agent;
+            syncToFirebase();
+          });
+
+          agentInput.addEventListener('input', (e) => {
+            currentData[side][idx].agent = e.target.value;
+            syncToFirebase();
+          });
+
+          row.appendChild(select);
+          row.appendChild(agentInput);
+
+          // K / D / A 手入力欄
+          ['k', 'd', 'a'].forEach(stat => {
+            const label = document.createElement('span');
+            label.className = 'stat-label';
+            label.textContent = stat.toUpperCase();
+
+            const numInput = document.createElement('input');
+            numInput.type = 'number';
+            numInput.min = 0;
+            numInput.value = p[stat];
+            numInput.addEventListener('input', (e) => {
+              currentData[side][idx][stat] = parseInt(e.target.value, 10) || 0;
+              syncToFirebase();
+            });
+
+            row.appendChild(label);
+            row.appendChild(numInput);
+          });
+
+          container.appendChild(row);
+        });
+      });
+    }
+
+    // Firebaseへリアルタイム保存
+    function syncToFirebase() {
+      matchRef.set(currentData);
+    }
+
+    // Firebaseからのリアルタイム受信（OBS側も操作側も即時更新）
+    matchRef.on('value', (snapshot) => {
+      const val = snapshot.val();
+      if (val) {
+        currentData = val;
+        renderOverlay(currentData);
+        if (!isObsMode && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'SELECT') {
+          renderEditors();
+        }
+      } else {
+        renderOverlay(currentData);
+        if (!isObsMode) renderEditors();
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // 起動処理
+    (async () => {
+      renderOverlay(currentData);
+      if (!isObsMode) {
+        renderEditors();
+        await loadSheetData();
+
+        document.getElementById('reload-sheet-btn').addEventListener('click', loadSheetData);
+        document.getElementById('reset-kda-btn').addEventListener('click', () => {
+          ['left', 'right'].forEach(side => {
+            currentData[side].forEach(p => { p.k = 0; p.d = 0; p.a = 0; });
+          });
+          syncToFirebase();
+          renderEditors();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
