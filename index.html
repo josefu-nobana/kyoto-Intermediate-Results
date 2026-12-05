@@ -10,20 +10,7 @@
     body.obs-mode { background-color: transparent !important; overflow: hidden; }
     body.obs-mode #control-panel { display: none !important; }
 
-    #overlay-container { display: flex; justify-content: center; gap: 24px; padding: 20px; width: 1100px; margin: 0 auto; }
-    .team-column { display: flex; flex-direction: column; gap: 8px; width: 500px; }
-    .player-row { display: flex; align-items: center; height: 54px; padding: 0 8px; }
-    .right-team .player-row { flex-direction: row-reverse; }
-
-    .agent-icon-wrap { width: 48px; height: 48px; overflow: hidden; flex-shrink: 0; position: relative; }
-    .agent-icon { width: 100%; height: 100%; object-fit: cover; object-position: 55% 18%; transform: scale(2.5); transform-origin: 55% 18%; }
-
-    .player-name { flex: 1; font-size: 20px; font-weight: 700; padding: 0 16px; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85); }
-    .right-team .player-name { text-align: right; }
-
-    .kda-box { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 1px; color: #ffffff; flex-shrink: 0; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85); }
-    .kda-slash { color: rgba(255, 255, 255, 0.65); margin: 0 5px; font-weight: 400; }
-
+    /* コントロールパネル（上部配置） */
     #control-panel { max-width: 1140px; margin: 20px auto; background: #252a34; padding: 20px; border-radius: 8px; border: 1px solid #3f4756; }
     #control-panel h2 { font-size: 18px; margin-bottom: 12px; }
     #control-panel h3 { font-size: 15px; margin-bottom: 10px; color: #cbd5e1; }
@@ -49,15 +36,27 @@
     .editor-row select.agent-select { width: 115px; }
     .editor-row input[type="number"] { width: 48px; text-align: center; }
     .stat-label { font-size: 11px; color: #94a3b8; }
+
+    /* OBS表示用オーバーレイ（下部配置・?obs時はこれのみ表示・背景完全透過） */
+    #overlay-container { display: flex; justify-content: center; gap: 24px; padding: 20px; width: 1100px; margin: 0 auto; background: transparent; }
+    .team-column { display: flex; flex-direction: column; gap: 8px; width: 500px; background: transparent; }
+    .player-row { display: flex; align-items: center; height: 54px; padding: 0 8px; background: transparent; border: none; }
+    .right-team .player-row { flex-direction: row-reverse; }
+
+    /* 1:1画像用コンテナ（切り抜き・ズームなし） */
+    .agent-icon-wrap { width: 48px; height: 48px; flex-shrink: 0; background: transparent; border: none; }
+    .agent-icon { width: 100%; height: 100%; object-fit: contain; display: block; background: transparent; border: none; }
+
+    .player-name { flex: 1; font-size: 20px; font-weight: 700; padding: 0 16px; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85); }
+    .right-team .player-name { text-align: right; }
+
+    .kda-box { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 1px; color: #ffffff; flex-shrink: 0; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85); }
+    .kda-slash { color: rgba(255, 255, 255, 0.65); margin: 0 5px; font-weight: 400; }
   </style>
 </head>
 <body>
 
-  <div id="overlay-container">
-    <div class="team-column left-team" id="team-left"></div>
-    <div class="team-column right-team" id="team-right"></div>
-  </div>
-
+  <!-- 操作用コントロールパネル（?obs がある場合は非表示） -->
   <div id="control-panel">
     <h2>配信リザルト コントロールパネル</h2>
     <div class="sheet-bar">
@@ -65,9 +64,9 @@
       <button id="reload-sheet-btn">読込・保存</button>
     </div>
     <div class="panel-actions">
-      <button id="force-sync-btn" class="btn-sync">OBSへ今すぐ再送信</button>
+      <button id="force-sync-btn" class="btn-sync">全員・OBSへ今すぐ再送信</button>
       <button id="reset-kda-btn" class="btn-reset">全K/D/Aを0にリセット</button>
-      <span id="status-msg">準備完了</span>
+      <span id="status-msg">同期待機中...</span>
     </div>
     <div class="teams-editor">
       <div class="editor-box">
@@ -79,6 +78,12 @@
         <div id="editor-right"></div>
       </div>
     </div>
+  </div>
+
+  <!-- OBS表示用リザルトオーバーレイ（画像・名前・数字以外は完全透過） -->
+  <div id="overlay-container">
+    <div class="team-column left-team" id="team-left"></div>
+    <div class="team-column right-team" id="team-right"></div>
   </div>
 
   <script>
@@ -101,32 +106,27 @@
       }
     }
 
-    var FACE_POS = {
-      astra: "60% 18%",
-      jett: "50% 16%",
-      reyna: "50% 16%"
-    };
-    var FACE_SCALE = {
-      astra: 2.6,
-      jett: 2.5,
-      reyna: 2.5
-    };
-
     var isObsMode = window.location.search.indexOf("obs") !== -1;
     if (isObsMode) {
       document.body.classList.add("obs-mode");
     }
 
     var CLIENT_ID = Math.random().toString(36).slice(2, 10);
-    var STORAGE_KEY = "val_kda_data_v4";
-    var SHEET_URL_KEY = "val_kda_sheet_v4";
+    var STORAGE_KEY = "val_kda_data_v5";
+    var SHEET_URL_KEY = "val_kda_sheet_v5";
+
     var rosterList = [];
+    var currentSheetUrl = "";
+    var lastAppliedTimestamp = 0;
     var syncTimer = null;
+
+    // エディタUIの参照を保持（複数人同時編集時にフォーカスを奪わずに値だけ更新するため）
+    var editorRefs = { left: [], right: [] };
 
     function makeDefaultTeam() {
       var arr = [];
       for (var i = 0; i < 5; i++) {
-        arr.push({ name: "Player", agent: "Jett", k: 0, d: 0, a: 0 });
+        arr.push({ name: "Player", agent: "Jett", k: 0, d: 0, a: 0, updatedAt: 0 });
       }
       return arr;
     }
@@ -165,8 +165,9 @@
       return url;
     }
 
-    function loadSheetData(inputUrl) {
-      var targetUrl = toCsvUrl(inputUrl);
+    function loadSheetData(inputUrl, shouldBroadcast) {
+      var trimmed = (inputUrl || "").trim();
+      var targetUrl = toCsvUrl(trimmed);
       if (!targetUrl) {
         setStatus("スプレッドシートのURLを入力してください");
         return;
@@ -189,13 +190,40 @@
               rosterList.push({ team: cols[0] || "", player: cols[1], agent: cols[2] || "" });
             }
           }
-          try { localStorage.setItem(SHEET_URL_KEY, inputUrl.trim()); } catch (e) {}
+          currentSheetUrl = trimmed;
+          try { localStorage.setItem(SHEET_URL_KEY, trimmed); } catch (e) {}
+          var sheetInput = document.getElementById("sheet-url-input");
+          if (sheetInput && document.activeElement !== sheetInput) {
+            sheetInput.value = trimmed;
+          }
+          if (!isObsMode) refreshPlayerDropdowns();
           setStatus("スプレッドシート読込完了（選手 " + rosterList.length + "件）");
-          if (!isObsMode) renderEditors();
+          if (shouldBroadcast) {
+            scheduleSync(true);
+          }
         })
         .catch(function() {
           setStatus("スプレッドシート読込失敗（公開設定・URLを確認してください）");
         });
+    }
+
+    // 複数人同時編集時のデータマージ（各スロットごとの updatedAt を比較して新しい方を採用）
+    function mergeMatchData(localData, remoteData) {
+      var result = { left: [], right: [] };
+      var sides = ["left", "right"];
+      for (var s = 0; s < sides.length; s++) {
+        var side = sides[s];
+        var lArr = localData[side] || [];
+        var rArr = remoteData[side] || [];
+        for (var i = 0; i < 5; i++) {
+          var lItem = lArr[i] || { name: "Player", agent: "Jett", k: 0, d: 0, a: 0, updatedAt: 0 };
+          var rItem = rArr[i] || { name: "Player", agent: "Jett", k: 0, d: 0, a: 0, updatedAt: 0 };
+          var lTime = Number(lItem.updatedAt) || 0;
+          var rTime = Number(rItem.updatedAt) || 0;
+          result[side].push(rTime >= lTime ? rItem : lItem);
+        }
+      }
+      return result;
     }
 
     function scheduleSync(immediate) {
@@ -205,21 +233,24 @@
       if (immediate) {
         postToNtfy();
       } else {
-        syncTimer = setTimeout(postToNtfy, 150);
+        syncTimer = setTimeout(postToNtfy, 120);
       }
     }
 
     function postToNtfy() {
+      var now = Date.now();
+      lastAppliedTimestamp = now;
       var payload = JSON.stringify({
-        type: "kda_result",
+        type: "kda_result_v5",
         sender: CLIENT_ID,
-        timestamp: Date.now(),
+        timestamp: now,
+        sheetUrl: currentSheetUrl,
         data: currentData
       });
       fetch(NTFY_TOPIC_URL, { method: "POST", body: payload })
         .then(function(res) {
           if (res.ok) {
-            setStatus("OBS同期完了 (" + new Date().toLocaleTimeString("ja-JP") + ")");
+            setStatus("全員・OBSへ同期完了 (" + new Date().toLocaleTimeString("ja-JP") + ")");
           } else {
             setStatus("ntfy送信エラー");
           }
@@ -231,23 +262,34 @@
 
     function startNtfyListener() {
       try {
-        var es = new EventSource(NTFY_TOPIC_URL + "/sse?since=1");
+        // 直近10件の履歴から最新状態を復元し、以降の更新をリアルタイム受信
+        var es = new EventSource(NTFY_TOPIC_URL + "/sse?since=10");
         es.onmessage = function(event) {
           try {
             var env = JSON.parse(event.data);
             if (!env || !env.message) return;
             var parsed = JSON.parse(env.message);
-            if (parsed && parsed.type === "kda_result" && parsed.data &&
-                Array.isArray(parsed.data.left) && Array.isArray(parsed.data.right)) {
-              var fromSelf = parsed.sender === CLIENT_ID;
-              currentData = parsed.data;
-              saveBackup(currentData);
-              renderOverlay(currentData);
-              if (!isObsMode && !fromSelf) {
-                var tag = document.activeElement ? document.activeElement.tagName : "";
-                if (tag !== "INPUT" && tag !== "SELECT") renderEditors();
-                setStatus("他端末からの更新を受信しました");
+            if (!parsed || parsed.type !== "kda_result_v5" || !parsed.data) return;
+            if (!Array.isArray(parsed.data.left) || !Array.isArray(parsed.data.right)) return;
+
+            var msgTime = Number(parsed.timestamp) || 0;
+            if (msgTime < lastAppliedTimestamp) return;
+            lastAppliedTimestamp = msgTime;
+
+            var fromSelf = parsed.sender === CLIENT_ID;
+            if (fromSelf) return;
+
+            currentData = mergeMatchData(currentData, parsed.data);
+            saveBackup(currentData);
+            renderOverlay(currentData);
+
+            if (!isObsMode) {
+              // 他の人がスプレッドシートURLを設定した場合は自動同期して読み込む
+              if (parsed.sheetUrl && parsed.sheetUrl !== currentSheetUrl) {
+                loadSheetData(parsed.sheetUrl, false);
               }
+              syncEditorValues();
+              setStatus("他端末の更新を同期しました (" + new Date().toLocaleTimeString("ja-JP") + ")");
             }
           } catch (e) {}
         };
@@ -259,13 +301,6 @@
       var clean = agentName.trim();
       if (/\.(png|jpg|jpeg|webp|gif|svg)$/i.test(clean)) return IMAGE_DIR + clean;
       return IMAGE_DIR + clean + IMAGE_EXT;
-    }
-
-    function getFaceStyle(agentName) {
-      var base = (agentName || "").trim().replace(/\.(png|jpg|jpeg|webp|gif|svg)$/i, "").toLowerCase();
-      var pos = FACE_POS[base] || "55% 18%";
-      var scale = FACE_SCALE[base] || 2.5;
-      return "object-position:" + pos + ";transform-origin:" + pos + ";transform:scale(" + scale + ");";
     }
 
     function esc(str) {
@@ -288,7 +323,7 @@
           row.className = "player-row";
           row.innerHTML =
             '<div class="agent-icon-wrap">' +
-              '<img class="agent-icon" style="' + getFaceStyle(p.agent) + '" src="' + esc(getImgPath(p.agent)) + '" alt="' + esc(p.agent) + '" onerror="this.style.visibility=\'hidden\'">' +
+              '<img class="agent-icon" src="' + esc(getImgPath(p.agent)) + '" alt="' + esc(p.agent) + '" onerror="this.style.visibility=\'hidden\'">' +
             '</div>' +
             '<div class="player-name">' + esc(p.name) + '</div>' +
             '<div class="kda-box">' +
@@ -301,36 +336,63 @@
       }
     }
 
-    function renderEditors() {
+    function populatePlayerSelectOptions(selectEl, currentName) {
+      selectEl.innerHTML = "";
+      var defOpt = document.createElement("option");
+      defOpt.value = "";
+      defOpt.textContent = currentName && currentName !== "Player" ? currentName : "-- 選手選択 --";
+      selectEl.appendChild(defOpt);
+
+      var foundInRoster = false;
+      for (var rIdx = 0; rIdx < rosterList.length; rIdx++) {
+        var r = rosterList[rIdx];
+        var opt = document.createElement("option");
+        opt.value = JSON.stringify(r);
+        opt.textContent = r.team ? "[" + r.team + "] " + r.player : r.player;
+        if (r.player === currentName) {
+          opt.selected = true;
+          foundInRoster = true;
+        }
+        selectEl.appendChild(opt);
+      }
+
+      if (!foundInRoster && currentName && currentName !== "Player") {
+        defOpt.selected = true;
+      }
+    }
+
+    function refreshPlayerDropdowns() {
+      var sides = ["left", "right"];
+      for (var s = 0; s < sides.length; s++) {
+        var side = sides[s];
+        for (var idx = 0; idx < 5; idx++) {
+          var ref = editorRefs[side][idx];
+          if (ref && ref.playerSelect && document.activeElement !== ref.playerSelect) {
+            populatePlayerSelectOptions(ref.playerSelect, currentData[side][idx].name);
+          }
+        }
+      }
+    }
+
+    // 初回のみコントロールパネルのDOMを構築
+    function buildEditorsOnce() {
       var sides = ["left", "right"];
       for (var s = 0; s < sides.length; s++) {
         (function(side) {
           var container = document.getElementById("editor-" + side);
           if (!container) return;
           container.innerHTML = "";
-          var list = currentData[side] || [];
+          editorRefs[side] = [];
 
-          for (var idx = 0; idx < list.length; idx++) {
+          for (var idx = 0; idx < 5; idx++) {
             (function(idx) {
-              var p = list[idx];
+              var p = currentData[side][idx];
               var row = document.createElement("div");
               row.className = "editor-row";
 
               var playerSelect = document.createElement("select");
               playerSelect.className = "player-select";
-              var defOpt = document.createElement("option");
-              defOpt.value = "";
-              defOpt.textContent = p.name && p.name !== "Player" ? p.name : "-- 選手選択 --";
-              playerSelect.appendChild(defOpt);
-
-              for (var rIdx = 0; rIdx < rosterList.length; rIdx++) {
-                var r = rosterList[rIdx];
-                var opt = document.createElement("option");
-                opt.value = JSON.stringify(r);
-                opt.textContent = r.team ? "[" + r.team + "] " + r.player : r.player;
-                if (r.player === p.name) opt.selected = true;
-                playerSelect.appendChild(opt);
-              }
+              populatePlayerSelectOptions(playerSelect, p.name);
 
               var agentSelect = document.createElement("select");
               agentSelect.className = "agent-select";
@@ -367,6 +429,7 @@
                 if (!e.target.value) return;
                 var sel = JSON.parse(e.target.value);
                 currentData[side][idx].name = sel.player;
+                currentData[side][idx].updatedAt = Date.now();
                 if (sel.agent) {
                   var nextAgent = sel.agent;
                   for (var k = 0; k < ALL_AGENTS.length; k++) {
@@ -383,12 +446,14 @@
 
               agentSelect.addEventListener("change", function(e) {
                 currentData[side][idx].agent = e.target.value;
+                currentData[side][idx].updatedAt = Date.now();
                 scheduleSync(true);
               });
 
               row.appendChild(playerSelect);
               row.appendChild(agentSelect);
 
+              var numInputs = {};
               var stats = ["k", "d", "a"];
               for (var st = 0; st < stats.length; st++) {
                 (function(stat) {
@@ -402,13 +467,23 @@
                   numInput.value = p[stat];
                   numInput.addEventListener("input", function(e) {
                     currentData[side][idx][stat] = parseInt(e.target.value, 10) || 0;
+                    currentData[side][idx].updatedAt = Date.now();
                     scheduleSync(false);
                   });
 
+                  numInputs[stat] = numInput;
                   row.appendChild(label);
                   row.appendChild(numInput);
                 })(stats[st]);
               }
+
+              editorRefs[side][idx] = {
+                playerSelect: playerSelect,
+                agentSelect: agentSelect,
+                k: numInputs.k,
+                d: numInputs.d,
+                a: numInputs.a
+              };
 
               container.appendChild(row);
             })(idx);
@@ -417,36 +492,69 @@
       }
     }
 
+    // 他人からの更新受信時、操作中の要素以外をピンポイントで最新値に書き換え
+    function syncEditorValues() {
+      var activeEl = document.activeElement;
+      var sides = ["left", "right"];
+      for (var s = 0; s < sides.length; s++) {
+        var side = sides[s];
+        for (var idx = 0; idx < 5; idx++) {
+          var p = currentData[side][idx];
+          var ref = editorRefs[side][idx];
+          if (!ref) continue;
+
+          if (activeEl !== ref.playerSelect) {
+            populatePlayerSelectOptions(ref.playerSelect, p.name);
+          }
+          if (activeEl !== ref.agentSelect) {
+            ref.agentSelect.value = p.agent;
+          }
+          if (activeEl !== ref.k) ref.k.value = p.k;
+          if (activeEl !== ref.d) ref.d.value = p.d;
+          if (activeEl !== ref.a) ref.a.value = p.a;
+        }
+      }
+    }
+
     renderOverlay(currentData);
     startNtfyListener();
 
     if (!isObsMode) {
-      renderEditors();
+      buildEditorsOnce();
 
       var sheetInput = document.getElementById("sheet-url-input");
       var savedSheet = "";
       try { savedSheet = localStorage.getItem(SHEET_URL_KEY) || ""; } catch (e) {}
       if (savedSheet) {
         sheetInput.value = savedSheet;
-        loadSheetData(savedSheet);
+        loadSheetData(savedSheet, false);
       }
 
       document.getElementById("reload-sheet-btn").addEventListener("click", function() {
-        loadSheetData(sheetInput.value);
+        loadSheetData(sheetInput.value, true);
       });
       document.getElementById("force-sync-btn").addEventListener("click", function() {
+        var now = Date.now();
+        var sides = ["left", "right"];
+        for (var s = 0; s < sides.length; s++) {
+          for (var i = 0; i < 5; i++) {
+            currentData[sides[s]][i].updatedAt = now;
+          }
+        }
         scheduleSync(true);
       });
       document.getElementById("reset-kda-btn").addEventListener("click", function() {
+        var now = Date.now();
         var sides = ["left", "right"];
         for (var s = 0; s < sides.length; s++) {
-          for (var i = 0; i < currentData[sides[s]].length; i++) {
+          for (var i = 0; i < 5; i++) {
             currentData[sides[s]][i].k = 0;
             currentData[sides[s]][i].d = 0;
             currentData[sides[s]][i].a = 0;
+            currentData[sides[s]][i].updatedAt = now;
           }
         }
-        renderEditors();
+        syncEditorValues();
         scheduleSync(true);
       });
     }
