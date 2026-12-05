@@ -7,7 +7,17 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', 'Noto Sans JP', sans-serif; }
     body { background-color: #1a1e24; color: #ffffff; }
-    body.obs-mode { background-color: transparent !important; overflow: hidden; }
+
+    /* ?obs 付与時は背景透過・パネル非表示・画面最下部に配置 */
+    body.obs-mode {
+      background-color: transparent !important;
+      overflow: hidden;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding-bottom: 16px;
+    }
     body.obs-mode #control-panel { display: none !important; }
 
     /* コントロールパネル（上部配置） */
@@ -37,7 +47,7 @@
     .editor-row input[type="number"] { width: 48px; text-align: center; }
     .stat-label { font-size: 11px; color: #94a3b8; }
 
-    /* OBS表示用オーバーレイ（下部配置・?obs時はこれのみ表示・背景完全透過） */
+    /* OBS表示用オーバーレイ（下部配置・?obs時は画面最下部に固定・背景完全透過） */
     #overlay-container { display: flex; justify-content: center; gap: 24px; padding: 20px; width: 1100px; margin: 0 auto; background: transparent; }
     .team-column { display: flex; flex-direction: column; gap: 8px; width: 500px; background: transparent; }
     .player-row { display: flex; align-items: center; height: 54px; padding: 0 8px; background: transparent; border: none; }
@@ -120,7 +130,6 @@
     var lastAppliedTimestamp = 0;
     var syncTimer = null;
 
-    // エディタUIの参照を保持（複数人同時編集時にフォーカスを奪わずに値だけ更新するため）
     var editorRefs = { left: [], right: [] };
 
     function makeDefaultTeam() {
@@ -207,7 +216,6 @@
         });
     }
 
-    // 複数人同時編集時のデータマージ（各スロットごとの updatedAt を比較して新しい方を採用）
     function mergeMatchData(localData, remoteData) {
       var result = { left: [], right: [] };
       var sides = ["left", "right"];
@@ -262,7 +270,6 @@
 
     function startNtfyListener() {
       try {
-        // 直近10件の履歴から最新状態を復元し、以降の更新をリアルタイム受信
         var es = new EventSource(NTFY_TOPIC_URL + "/sse?since=10");
         es.onmessage = function(event) {
           try {
@@ -284,7 +291,6 @@
             renderOverlay(currentData);
 
             if (!isObsMode) {
-              // 他の人がスプレッドシートURLを設定した場合は自動同期して読み込む
               if (parsed.sheetUrl && parsed.sheetUrl !== currentSheetUrl) {
                 loadSheetData(parsed.sheetUrl, false);
               }
@@ -374,7 +380,6 @@
       }
     }
 
-    // 初回のみコントロールパネルのDOMを構築
     function buildEditorsOnce() {
       var sides = ["left", "right"];
       for (var s = 0; s < sides.length; s++) {
@@ -492,7 +497,6 @@
       }
     }
 
-    // 他人からの更新受信時、操作中の要素以外をピンポイントで最新値に書き換え
     function syncEditorValues() {
       var activeEl = document.activeElement;
       var sides = ["left", "right"];
