@@ -4,9 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Match Result Overlay</title>
-  <!-- Firebase SDK -->
-  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -145,7 +142,7 @@
       margin: 12px 0 20px;
       display: flex;
       align-items: center;
-      gap: 15px;
+      gap: 12px;
       flex-wrap: wrap;
     }
 
@@ -161,6 +158,12 @@
     }
     button:hover {
       background: #1d4ed8;
+    }
+    button.btn-sync {
+      background: #059669;
+    }
+    button.btn-sync:hover {
+      background: #047857;
     }
     button.btn-reset {
       background: #475569;
@@ -245,6 +248,7 @@
     <h2>配信リザルト コントロールパネル</h2>
     <div class="panel-actions">
       <button id="reload-sheet-btn">スプレッドシートから選手名再読込</button>
+      <button id="force-sync-btn" class="btn-sync">OBSへ今すぐ再送信</button>
       <button id="reset-kda-btn" class="btn-reset">全K/D/Aを0にリセット</button>
       <span id="status-msg">初期化中...</span>
     </div>
@@ -266,24 +270,16 @@
     // 1. 設定エリア（ここをご自身の環境に合わせて書き換えてください）
     // ==========================================
 
-    // 用意したキャラ画像のフォルダパスと拡張子
-    // 例: "./images/" と ".png" の場合、「Astra」と選択すると "./images/Astra.png" を読み込みます
-    const IMAGE_DIR = "./images/";
-    const IMAGE_EXT = ".png";
+    // リアルタイム同期用の ntfy.sh トピックURL
+    // ※他のオーバーレイとデータが混ざらないよう、専用の一意なトピック名にしてください
+    const NTFY_TOPIC_URL = "https://ntfy.sh/josefu_val_kda_result_2026_Intermediate Results";
 
     // Googleスプレッドシートの「ウェブに公開（CSV形式）」のURL
     const SHEET_CSV_URL = "ここにスプレッドシートのCSV公開URLを貼る";
 
-    // Firebase Realtime Databaseの設定（Firebaseコンソールからコピー）
-    const firebaseConfig = {
-      apiKey: "YOUR_API_KEY",
-      authDomain: "YOUR_PROJECT.firebaseapp.com",
-      databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
-      projectId: "YOUR_PROJECT",
-      storageBucket: "YOUR_PROJECT.appspot.com",
-      messagingSenderId: "000000000000",
-      appId: "1:000000000000:web:000000000000"
-    };
+    // 用意したキャラ画像のフォルダパスと拡張子
+    const IMAGE_DIR = "./images/";
+    const IMAGE_EXT = ".png";
 
     // ロール別キャラ一覧
     // file: imagesフォルダ内の画像ファイル名（拡張子なし） / label: プルダウンの表示名
@@ -323,7 +319,7 @@
           { file: "Harbor",    label: "Harbor" },
           { file: "Omen",      label: "Omen" },
           { file: "Viper",     label: "Viper" }
-          { file: "Miks",     label: "Miks" }
+          { file: "Miks",    label: "Miks" }
         ]
       },
       {
@@ -335,7 +331,7 @@
           { file: "Killjoy",  label: "Killjoy" },
           { file: "Sage",     label: "Sage" },
           { file: "Vyse",     label: "Vyse" }
-          { file: "Veto",     label: "Veto" }
+          { file: "Veto",    label: "Veto" }
         ]
       }
     ];
@@ -343,17 +339,15 @@
     const ALL_AGENTS = AGENT_GROUPS.flatMap(group => group.agents);
 
     // キャラごとの顔の位置・拡大率の微調整（キーは小文字で指定）
-    // pos: "横% 縦%"（顔の中心位置）、scale: 拡大倍率
     const DEFAULT_FACE_FOCUS = { pos: "55% 18%", scale: 2.5 };
     const AGENT_FACE_CONFIG = {
       astra: { pos: "60% 18%", scale: 2.6 },
       jett:  { pos: "50% 16%", scale: 2.5 },
       reyna: { pos: "50% 16%", scale: 2.5 }
-      // 他のキャラも顔の位置を微調整したい場合はここに追記できます
     };
 
     // ==========================================
-    // 2. ?obs パラメータの判定
+    // 2. ?obs パラメータ判定と状態管理
     // ==========================================
     const urlParams = new URLSearchParams(window.location.search);
     const isObsMode = urlParams.has('obs');
@@ -361,25 +355,43 @@
       document.body.classList.add('obs-mode');
     }
 
-    // ==========================================
-    // 3. Firebase初期化とデータ管理
-    // ==========================================
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.database();
-    const matchRef = db.ref('live_match_result');
+    const CLIENT_ID = Math.random().toString(36).slice(2, 10);
+    const STORAGE_KEY = "val_kda_overlay_backup_v1";
 
     let rosterList = []; // スプレッドシートから取得した選手リスト
+    let syncTimer = null;
 
-    // 初期データ（左右5名ずつ）
-    let currentData = {
+    // 初期データ（ローカル保存があれば復元）
+    let currentData = loadLocalBackup() || {
       left: Array.from({ length: 5 }, () => ({ name: "Player", agent: "Jett", k: 0, d: 0, a: 0 })),
       right: Array.from({ length: 5 }, () => ({ name: "Player", agent: "Jett", k: 0, d: 0, a: 0 }))
     };
 
-    // スプレッドシート(CSV)から選手名簿を取得
-    async function loadSheetData() {
+    function loadLocalBackup() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        return saved ? JSON.parse(saved) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveLocalBackup(data) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (e) {}
+    }
+
+    function setStatus(msg) {
       const statusEl = document.getElementById('status-msg');
-      if (statusEl) statusEl.textContent = "スプレッドシート読込中...";
+      if (statusEl) statusEl.textContent = msg;
+    }
+
+    // ==========================================
+    // 3. スプレッドシート(CSV)読込
+    // ==========================================
+    async function loadSheetData() {
+      setStatus("スプレッドシート読込中...");
       try {
         const separator = SHEET_CSV_URL.includes('?') ? '&' : '?';
         const res = await fetch(`${SHEET_CSV_URL}${separator}t=${Date.now()}`);
@@ -396,14 +408,98 @@
           };
         }).filter(item => item.player);
 
-        if (statusEl) statusEl.textContent = `読込完了（選手データ ${rosterList.length}件）`;
+        setStatus(`スプレッドシート読込完了（選手 ${rosterList.length}件）`);
         if (!isObsMode) renderEditors();
       } catch (e) {
-        if (statusEl) statusEl.textContent = "スプレッドシート読込失敗（CSV公開URLを確認してください）";
+        setStatus("スプレッドシート読込失敗（CSV公開URLを確認してください）");
       }
     }
 
-    // 画像パス生成（すでに拡張子が含まれている場合はそのまま、なければフォルダと拡張子を付与）
+    // ==========================================
+    // 4. ntfy.sh リアルタイム送受信
+    // ==========================================
+    function scheduleSyncToNtfy(immediate = false) {
+      renderOverlay(currentData);
+      saveLocalBackup(currentData);
+
+      if (syncTimer) clearTimeout(syncTimer);
+      if (immediate) {
+        postToNtfy();
+      } else {
+        // 連続入力時の過剰リクエストを防ぐため150msまとめて送信
+        syncTimer = setTimeout(postToNtfy, 150);
+      }
+    }
+
+    async function postToNtfy() {
+      try {
+        const payload = {
+          type: "kda_result",
+          sender: CLIENT_ID,
+          timestamp: Date.now(),
+          data: currentData
+        };
+        const res = await fetch(NTFY_TOPIC_URL, {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          const now = new Date().toLocaleTimeString('ja-JP');
+          setStatus(`同期完了 (${now})`);
+        } else {
+          setStatus("ntfy送信エラー");
+        }
+      } catch (e) {
+        setStatus("通信エラー（オフラインまたはURL不備）");
+      }
+    }
+
+    function applyIncomingPayload(rawMessage) {
+      try {
+        const parsed = JSON.parse(rawMessage);
+        if (parsed && parsed.type === "kda_result" && parsed.data) {
+          // 自分自身が送った通知は入力欄の再描画をスキップ（フォーカス維持）
+          const isFromSelf = parsed.sender === CLIENT_ID;
+          currentData = parsed.data;
+          saveLocalBackup(currentData);
+          renderOverlay(currentData);
+
+          if (!isObsMode && !isFromSelf) {
+            const activeTag = document.activeElement ? document.activeElement.tagName : "";
+            if (activeTag !== 'INPUT' && activeTag !== 'SELECT') {
+              renderEditors();
+            }
+            setStatus("他端末からの更新を受信しました");
+          }
+        }
+      } catch (e) {
+        // JSON以外の通知メッセージは無視
+      }
+    }
+
+    function startNtfyListener() {
+      // since=1 を指定して接続することで、直前の最新データも即座に受信する
+      const sseUrl = `${NTFY_TOPIC_URL}/sse?since=1`;
+      const eventSource = new EventSource(sseUrl);
+
+      eventSource.onmessage = (event) => {
+        try {
+          const envelope = JSON.parse(event.data);
+          if (envelope && envelope.message) {
+            applyIncomingPayload(envelope.message);
+          }
+        } catch (e) {}
+      };
+
+      eventSource.onerror = () => {
+        // 切断時はブラウザのEventSourceが自動で再接続を試みる
+        setStatus("ntfy再接続待機中...");
+      };
+    }
+
+    // ==========================================
+    // 5. 画像パス＆顔フォーカス計算
+    // ==========================================
     function getAgentImagePath(agentName) {
       if (!agentName) return "";
       const cleanName = agentName.trim();
@@ -413,7 +509,6 @@
       return `${IMAGE_DIR}${cleanName}${IMAGE_EXT}`;
     }
 
-    // キャラ名に応じた顔フォーカス設定を取得
     function getFaceFocusStyle(agentName) {
       const baseName = (agentName || "")
         .trim()
@@ -424,7 +519,7 @@
     }
 
     // ==========================================
-    // 4. 画面描画処理
+    // 6. 画面描画処理
     // ==========================================
     function renderOverlay(data) {
       ['left', 'right'].forEach(side => {
@@ -515,20 +610,19 @@
             const selected = JSON.parse(e.target.value);
             currentData[side][idx].name = selected.player;
 
-            // スプレッドシート側にキャラ指定があればキャラプルダウンも連動
             if (selected.agent) {
               const found = ALL_AGENTS.find(a => a.file.toLowerCase() === selected.agent.toLowerCase());
               const nextAgent = found ? found.file : selected.agent;
               currentData[side][idx].agent = nextAgent;
               agentSelect.value = nextAgent;
             }
-            syncToFirebase();
+            scheduleSyncToNtfy(true);
           });
 
           // キャラ変更時のイベント
           agentSelect.addEventListener('change', (e) => {
             currentData[side][idx].agent = e.target.value;
-            syncToFirebase();
+            scheduleSyncToNtfy(true);
           });
 
           row.appendChild(playerSelect);
@@ -546,7 +640,7 @@
             numInput.value = p[stat];
             numInput.addEventListener('input', (e) => {
               currentData[side][idx][stat] = parseInt(e.target.value, 10) || 0;
-              syncToFirebase();
+              scheduleSyncToNtfy(false);
             });
 
             row.appendChild(label);
@@ -558,46 +652,33 @@
       });
     }
 
-    // Firebaseへリアルタイム保存
-    function syncToFirebase() {
-      matchRef.set(currentData);
-    }
-
-    // Firebaseからのリアルタイム受信（OBS側も操作側も即時更新）
-    matchRef.on('value', (snapshot) => {
-      const val = snapshot.val();
-      if (val) {
-        currentData = val;
-        renderOverlay(currentData);
-        if (!isObsMode && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'SELECT') {
-          renderEditors();
-        }
-      } else {
-        renderOverlay(currentData);
-        if (!isObsMode) renderEditors();
-      }
-    });
-
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, m => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       }[m]));
     }
 
-    // 起動処理
+    // ==========================================
+    // 7. 起動処理
+    // ==========================================
     (async () => {
       renderOverlay(currentData);
+      startNtfyListener();
+
       if (!isObsMode) {
         renderEditors();
         await loadSheetData();
 
         document.getElementById('reload-sheet-btn').addEventListener('click', loadSheetData);
+        document.getElementById('force-sync-btn').addEventListener('click', () => {
+          scheduleSyncToNtfy(true);
+        });
         document.getElementById('reset-kda-btn').addEventListener('click', () => {
           ['left', 'right'].forEach(side => {
             currentData[side].forEach(p => { p.k = 0; p.d = 0; p.a = 0; });
           });
-          syncToFirebase();
           renderEditors();
+          scheduleSyncToNtfy(true);
         });
       }
     })();
