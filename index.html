@@ -28,13 +28,17 @@
     .sheet-bar { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
     .sheet-bar input { flex: 1; background: #0f172a; color: #ffffff; border: 1px solid #475569; padding: 8px 10px; border-radius: 4px; font-size: 13px; }
 
-    .panel-actions { margin: 0 0 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-    button { background: #2563eb; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; }
+    .panel-actions { margin: 0 0 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    button { background: #2563eb; color: white; border: none; padding: 8px 14px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; }
     button:hover { background: #1d4ed8; }
     button.btn-sync { background: #059669; }
     button.btn-sync:hover { background: #047857; }
+    button.btn-copy { background: #7c3aed; }
+    button.btn-copy:hover { background: #6d28d9; }
     button.btn-reset { background: #475569; }
     button.btn-reset:hover { background: #334155; }
+    button.btn-reset-all { background: #dc2626; }
+    button.btn-reset-all:hover { background: #b91c1c; }
     #status-msg { font-size: 13px; color: #94a3b8; }
 
     .teams-editor { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
@@ -74,8 +78,10 @@
       <button id="reload-sheet-btn">読込・保存</button>
     </div>
     <div class="panel-actions">
+      <button id="copy-obs-url-btn" class="btn-copy">OBS用URLをコピー</button>
       <button id="force-sync-btn" class="btn-sync">全員・OBSへ今すぐ再送信</button>
       <button id="reset-kda-btn" class="btn-reset">全K/D/Aを0にリセット</button>
+      <button id="reset-all-btn" class="btn-reset-all">全リセット</button>
       <span id="status-msg">同期待機中...</span>
     </div>
     <div class="teams-editor">
@@ -132,10 +138,11 @@
 
     var editorRefs = { left: [], right: [] };
 
-    function makeDefaultTeam() {
+    function makeDefaultTeam(timestamp) {
+      var ts = timestamp || 0;
       var arr = [];
       for (var i = 0; i < 5; i++) {
-        arr.push({ name: "Player", agent: "Jett", k: 0, d: 0, a: 0, updatedAt: 0 });
+        arr.push({ name: "Player", agent: "Jett", k: 0, d: 0, a: 0, updatedAt: ts });
       }
       return arr;
     }
@@ -148,7 +155,7 @@
           if (obj && Array.isArray(obj.left) && Array.isArray(obj.right)) return obj;
         }
       } catch (e) {}
-      return { left: makeDefaultTeam(), right: makeDefaultTeam() };
+      return { left: makeDefaultTeam(0), right: makeDefaultTeam(0) };
     }
 
     function saveBackup(data) {
@@ -160,6 +167,38 @@
     function setStatus(msg) {
       var el = document.getElementById("status-msg");
       if (el) el.textContent = msg;
+    }
+
+    function getObsUrl() {
+      try {
+        var urlObj = new URL(window.location.href);
+        urlObj.search = "?obs";
+        urlObj.hash = "";
+        return urlObj.toString();
+      } catch (e) {
+        return window.location.origin + window.location.pathname + "?obs";
+      }
+    }
+
+    function copyTextToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text);
+      }
+      return new Promise(function(resolve, reject) {
+        try {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          resolve();
+        } catch (err) {
+          reject(err);
+        }
+      });
     }
 
     function toCsvUrl(rawUrl) {
@@ -537,6 +576,18 @@
       document.getElementById("reload-sheet-btn").addEventListener("click", function() {
         loadSheetData(sheetInput.value, true);
       });
+
+      document.getElementById("copy-obs-url-btn").addEventListener("click", function() {
+        var obsUrl = getObsUrl();
+        copyTextToClipboard(obsUrl)
+          .then(function() {
+            setStatus("OBS用URLをコピーしました: " + obsUrl);
+          })
+          .catch(function() {
+            setStatus("コピー失敗。URL: " + obsUrl);
+          });
+      });
+
       document.getElementById("force-sync-btn").addEventListener("click", function() {
         var now = Date.now();
         var sides = ["left", "right"];
@@ -547,6 +598,7 @@
         }
         scheduleSync(true);
       });
+
       document.getElementById("reset-kda-btn").addEventListener("click", function() {
         var now = Date.now();
         var sides = ["left", "right"];
@@ -558,6 +610,19 @@
             currentData[sides[s]][i].updatedAt = now;
           }
         }
+        syncEditorValues();
+        scheduleSync(true);
+      });
+
+      document.getElementById("reset-all-btn").addEventListener("click", function() {
+        if (!window.confirm("選手名・キャラ・K/D/Aをすべて初期状態にリセットしますか？")) {
+          return;
+        }
+        var now = Date.now();
+        currentData = {
+          left: makeDefaultTeam(now),
+          right: makeDefaultTeam(now)
+        };
         syncEditorValues();
         scheduleSync(true);
       });
