@@ -51,17 +51,17 @@
     .editor-row input[type="number"] { width: 48px; text-align: center; }
     .stat-label { font-size: 11px; color: #94a3b8; }
 
-    /* OBS表示用オーバーレイ（下部配置・?obs時は画面最下部に固定・背景完全透過） */
-    #overlay-container { display: flex; justify-content: center; gap: 24px; padding: 20px; width: 1100px; margin: 0 auto; background: transparent; }
-    .team-column { display: flex; flex-direction: column; gap: 8px; width: 500px; background: transparent; }
-    .player-row { display: flex; align-items: center; height: 54px; padding: 0 8px; background: transparent; border: none; }
+    /* OBS表示用オーバーレイ（名前とスコアの間を詰めつつ長い名前にも対応） */
+    #overlay-container { display: flex; justify-content: center; gap: 28px; padding: 20px; width: 100%; max-width: 1100px; margin: 0 auto; background: transparent; }
+    .team-column { display: flex; flex-direction: column; gap: 8px; width: 370px; background: transparent; }
+    .player-row { display: flex; align-items: center; height: 54px; padding: 0 6px; background: transparent; border: none; }
     .right-team .player-row { flex-direction: row-reverse; }
 
     /* 1:1画像用コンテナ（切り抜き・ズームなし） */
     .agent-icon-wrap { width: 48px; height: 48px; flex-shrink: 0; background: transparent; border: none; }
     .agent-icon { width: 100%; height: 100%; object-fit: contain; display: block; background: transparent; border: none; }
 
-    .player-name { flex: 1; font-size: 20px; font-weight: 700; padding: 0 16px; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85); }
+    .player-name { flex: 1; font-size: 20px; font-weight: 700; padding: 0 12px; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85); }
     .right-team .player-name { text-align: right; }
 
     .kda-box { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 1px; color: #ffffff; flex-shrink: 0; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85); }
@@ -103,7 +103,7 @@
   </div>
 
   <script>
-    var NTFY_TOPIC_URL = "https://ntfy.sh/josefu_val_kda_result_2026_middle";
+    var NTFY_TOPIC_URL = "https://ntfy.sh/josefu_val_kda_result_2026";
     var IMAGE_DIR = "./images/";
     var IMAGE_EXT = ".png";
 
