@@ -104,6 +104,7 @@
 
   <script>
     var NTFY_TOPIC_URL = "https://ntfy.sh/josefu_val_kda_result_2026";
+    var DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/1Re5VdnrfPfltnB3FHAwRnLnnZouEr-Fiz9AcImPxMa4/edit?gid=0#gid=0";
     var IMAGE_DIR = "./images/";
     var IMAGE_EXT = ".png";
 
@@ -114,24 +115,16 @@
       ["センチネル", "Chamber,Cypher,Deadlock,Killjoy,Sage,Veto,Vyse"]
     ];
 
-    var ALL_AGENTS = [];
-    for (var r = 0; r < ROLE_LIST.length; r++) {
-      var names = ROLE_LIST[r][1].split(",");
-      for (var a = 0; a < names.length; a++) {
-        ALL_AGENTS.push(names[a]);
-      }
-    }
-
     var isObsMode = window.location.search.indexOf("obs") !== -1;
     if (isObsMode) {
       document.body.classList.add("obs-mode");
     }
 
     var CLIENT_ID = Math.random().toString(36).slice(2, 10);
-    var STORAGE_KEY = "val_kda_data_v5";
-    var SHEET_URL_KEY = "val_kda_sheet_v5";
+    var STORAGE_KEY = "val_kda_data_v6";
+    var SHEET_URL_KEY = "val_kda_sheet_v6";
 
-    var rosterList = [];
+    var playerNameList = []; // 選手名のみの配列
     var currentSheetUrl = "";
     var lastAppliedTimestamp = 0;
     var syncTimer = null;
@@ -213,6 +206,32 @@
       return url;
     }
 
+    // CSVの1行を安全に分割（セル内にカンマがあってもズレないように処理）
+    function parseCsvLine(line) {
+      var cols = [];
+      var cur = "";
+      var inQuotes = false;
+      for (var i = 0; i < line.length; i++) {
+        var ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === "," && !inQuotes) {
+          cols.push(cur.trim());
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      cols.push(cur.trim());
+      return cols;
+    }
+
+    // D列(index 3)〜H列(index 7)の「プレイヤー1〜5」から選手名のみ取得
     function loadSheetData(inputUrl, shouldBroadcast) {
       var trimmed = (inputUrl || "").trim();
       var targetUrl = toCsvUrl(trimmed);
@@ -228,16 +247,19 @@
           return res.text();
         })
         .then(function(csvText) {
-          var lines = csvText.trim().split(/\r?\n/).slice(1);
-          rosterList = [];
+          var lines = csvText.trim().split(/\r?\n/).slice(1); // 1行目ヘッダー除外
+          var extracted = [];
           for (var i = 0; i < lines.length; i++) {
-            var cols = lines[i].split(",").map(function(s) {
-              return s.replace(/^"|"$/g, "").trim();
-            });
-            if (cols[1]) {
-              rosterList.push({ team: cols[0] || "", player: cols[1], agent: cols[2] || "" });
+            var cols = parseCsvLine(lines[i]);
+            // D列(3)〜H列(7)までを走査して選手名だけを取得
+            for (var c = 3; c <= 7; c++) {
+              var pName = (cols[c] || "").trim();
+              if (pName && extracted.indexOf(pName) === -1) {
+                extracted.push(pName);
+              }
             }
           }
+          playerNameList = extracted;
           currentSheetUrl = trimmed;
           try { localStorage.setItem(SHEET_URL_KEY, trimmed); } catch (e) {}
           var sheetInput = document.getElementById("sheet-url-input");
@@ -245,7 +267,7 @@
             sheetInput.value = trimmed;
           }
           if (!isObsMode) refreshPlayerDropdowns();
-          setStatus("スプレッドシート読込完了（選手 " + rosterList.length + "件）");
+          setStatus("選手名読込完了（" + playerNameList.length + "名）");
           if (shouldBroadcast) {
             scheduleSync(true);
           }
@@ -288,7 +310,7 @@
       var now = Date.now();
       lastAppliedTimestamp = now;
       var payload = JSON.stringify({
-        type: "kda_result_v5",
+        type: "kda_result_v6",
         sender: CLIENT_ID,
         timestamp: now,
         sheetUrl: currentSheetUrl,
@@ -315,7 +337,7 @@
             var env = JSON.parse(event.data);
             if (!env || !env.message) return;
             var parsed = JSON.parse(env.message);
-            if (!parsed || parsed.type !== "kda_result_v5" || !parsed.data) return;
+            if (!parsed || parsed.type !== "kda_result_v6" || !parsed.data) return;
             if (!Array.isArray(parsed.data.left) || !Array.isArray(parsed.data.right)) return;
 
             var msgTime = Number(parsed.timestamp) || 0;
@@ -381,27 +403,34 @@
       }
     }
 
+    // プルダウンに選手名だけをセット
     function populatePlayerSelectOptions(selectEl, currentName) {
       selectEl.innerHTML = "";
       var defOpt = document.createElement("option");
       defOpt.value = "";
-      defOpt.textContent = currentName && currentName !== "Player" ? currentName : "-- 選手選択 --";
+      defOpt.textContent = "-- 選手選択 --";
       selectEl.appendChild(defOpt);
 
-      var foundInRoster = false;
-      for (var rIdx = 0; rIdx < rosterList.length; rIdx++) {
-        var r = rosterList[rIdx];
+      var foundInList = false;
+      for (var i = 0; i < playerNameList.length; i++) {
+        var pName = playerNameList[i];
         var opt = document.createElement("option");
-        opt.value = JSON.stringify(r);
-        opt.textContent = r.team ? "[" + r.team + "] " + r.player : r.player;
-        if (r.player === currentName) {
+        opt.value = pName;
+        opt.textContent = pName;
+        if (pName === currentName) {
           opt.selected = true;
-          foundInRoster = true;
+          foundInList = true;
         }
         selectEl.appendChild(opt);
       }
 
-      if (!foundInRoster && currentName && currentName !== "Player") {
+      if (!foundInList && currentName && currentName !== "Player") {
+        var savedOpt = document.createElement("option");
+        savedOpt.value = currentName;
+        savedOpt.textContent = currentName;
+        savedOpt.selected = true;
+        selectEl.insertBefore(savedOpt, selectEl.children[1] || null);
+      } else if (!foundInList) {
         defOpt.selected = true;
       }
     }
@@ -470,21 +499,8 @@
               }
 
               playerSelect.addEventListener("change", function(e) {
-                if (!e.target.value) return;
-                var sel = JSON.parse(e.target.value);
-                currentData[side][idx].name = sel.player;
+                currentData[side][idx].name = e.target.value || "Player";
                 currentData[side][idx].updatedAt = Date.now();
-                if (sel.agent) {
-                  var nextAgent = sel.agent;
-                  for (var k = 0; k < ALL_AGENTS.length; k++) {
-                    if (ALL_AGENTS[k].toLowerCase() === sel.agent.toLowerCase()) {
-                      nextAgent = ALL_AGENTS[k];
-                      break;
-                    }
-                  }
-                  currentData[side][idx].agent = nextAgent;
-                  agentSelect.value = nextAgent;
-                }
                 scheduleSync(true);
               });
 
@@ -568,9 +584,10 @@
       var sheetInput = document.getElementById("sheet-url-input");
       var savedSheet = "";
       try { savedSheet = localStorage.getItem(SHEET_URL_KEY) || ""; } catch (e) {}
-      if (savedSheet) {
-        sheetInput.value = savedSheet;
-        loadSheetData(savedSheet, false);
+      var initialSheetUrl = savedSheet || DEFAULT_SHEET_URL;
+      if (initialSheetUrl) {
+        sheetInput.value = initialSheetUrl;
+        loadSheetData(initialSheetUrl, false);
       }
 
       document.getElementById("reload-sheet-btn").addEventListener("click", function() {
