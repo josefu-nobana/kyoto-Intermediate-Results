@@ -23,7 +23,6 @@
     /* コントロールパネル（上部配置） */
     #control-panel { max-width: 1220px; margin: 20px auto; background: #252a34; padding: 20px; border-radius: 8px; border: 1px solid #3f4756; }
     #control-panel h2 { font-size: 18px; margin-bottom: 12px; }
-    #control-panel h3 { font-size: 15px; margin-bottom: 10px; color: #cbd5e1; }
 
     .sheet-bar { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
     .sheet-bar input { flex: 1; background: #0f172a; color: #ffffff; border: 1px solid #475569; padding: 8px 10px; border-radius: 4px; font-size: 13px; }
@@ -42,6 +41,16 @@
     #status-msg { font-size: 13px; color: #94a3b8; }
 
     .teams-editor { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+    /* チーム見出し＋チーム絞り込みバー */
+    .editor-box-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .editor-box-header h3 { font-size: 15px; color: #cbd5e1; margin: 0; }
+    .team-filter-group { display: flex; align-items: center; gap: 6px; }
+    .team-select { background: #0f172a; color: #ffffff; border: 1px solid #475569; padding: 5px 8px; border-radius: 4px; font-size: 13px; min-width: 170px; }
+    .team-select option { background: #0f172a; color: #ffffff; }
+    button.btn-apply-team { background: #0284c7; padding: 5px 10px; font-size: 12px; }
+    button.btn-apply-team:hover { background: #0369a1; }
+
     .editor-row { display: flex; align-items: center; gap: 5px; margin-bottom: 8px; background: #1e222b; padding: 8px; border-radius: 4px; }
     .editor-row select, .editor-row input { background: #0f172a; color: white; border: 1px solid #475569; padding: 6px; border-radius: 4px; font-size: 13px; }
     .editor-row optgroup { background: #1e293b; color: #94a3b8; font-style: normal; font-weight: bold; }
@@ -57,7 +66,7 @@
     button.btn-move:hover:not(:disabled) { background: #475569; }
     button.btn-move:disabled { opacity: 0.3; cursor: not-allowed; }
 
-    /* OBS表示用オーバーレイ（名前とスコアの間を詰めつつ長い名前にも対応） */
+    /* OBS表示用オーバーレイ（チーム名は載せず、画像・選手名・K/D/Aのみ表示） */
     #overlay-container { display: flex; justify-content: center; gap: 28px; padding: 20px; width: 100%; max-width: 1100px; margin: 0 auto; background: transparent; }
     .team-column { display: flex; flex-direction: column; gap: 8px; width: 370px; background: transparent; }
     .player-row { display: flex; align-items: center; height: 54px; padding: 0 6px; background: transparent; border: none; }
@@ -92,17 +101,29 @@
     </div>
     <div class="teams-editor">
       <div class="editor-box">
-        <h3>左チーム (LEFT)</h3>
+        <div class="editor-box-header">
+          <h3>左チーム (LEFT)</h3>
+          <div class="team-filter-group">
+            <select id="team-select-left" class="team-select"></select>
+            <button type="button" id="apply-team-left" class="btn-apply-team" title="選択中チームの5人を上から順にセット">一括反映</button>
+          </div>
+        </div>
         <div id="editor-left"></div>
       </div>
       <div class="editor-box">
-        <h3>右チーム (RIGHT)</h3>
+        <div class="editor-box-header">
+          <h3>右チーム (RIGHT)</h3>
+          <div class="team-filter-group">
+            <select id="team-select-right" class="team-select"></select>
+            <button type="button" id="apply-team-right" class="btn-apply-team" title="選択中チームの5人を上から順にセット">一括反映</button>
+          </div>
+        </div>
         <div id="editor-right"></div>
       </div>
     </div>
   </div>
 
-  <!-- OBS表示用リザルトオーバーレイ（画像・名前・数字以外は完全透過） -->
+  <!-- OBS表示用リザルトオーバーレイ（チーム名なし・画像・名前・数字以外は完全透過） -->
   <div id="overlay-container">
     <div class="team-column left-team" id="team-left"></div>
     <div class="team-column right-team" id="team-right"></div>
@@ -127,10 +148,11 @@
     }
 
     var CLIENT_ID = Math.random().toString(36).slice(2, 10);
-    var STORAGE_KEY = "val_kda_data_v6";
-    var SHEET_URL_KEY = "val_kda_sheet_v6";
+    var STORAGE_KEY = "val_kda_data_v7";
+    var SHEET_URL_KEY = "val_kda_sheet_v7";
 
-    var playerNameList = [];
+    // [{ team: "チーム名", players: ["選手1", "選手2", ...] }, ...]
+    var teamRosterList = [];
     var currentSheetUrl = "";
     var lastAppliedTimestamp = 0;
     var syncTimer = null;
@@ -146,15 +168,31 @@
       return arr;
     }
 
+    function makeDefaultData(timestamp) {
+      var ts = timestamp || 0;
+      return {
+        leftTeam: "",
+        rightTeam: "",
+        teamUpdatedAt: ts,
+        left: makeDefaultTeam(ts),
+        right: makeDefaultTeam(ts)
+      };
+    }
+
     function loadBackup() {
       try {
         var raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           var obj = JSON.parse(raw);
-          if (obj && Array.isArray(obj.left) && Array.isArray(obj.right)) return obj;
+          if (obj && Array.isArray(obj.left) && Array.isArray(obj.right)) {
+            if (typeof obj.leftTeam !== "string") obj.leftTeam = "";
+            if (typeof obj.rightTeam !== "string") obj.rightTeam = "";
+            if (typeof obj.teamUpdatedAt !== "number") obj.teamUpdatedAt = 0;
+            return obj;
+          }
         }
       } catch (e) {}
-      return { left: makeDefaultTeam(0), right: makeDefaultTeam(0) };
+      return makeDefaultData(0);
     }
 
     function saveBackup(data) {
@@ -236,7 +274,7 @@
       return cols;
     }
 
-    // D列(index 3)〜H列(index 7)の「プレイヤー1〜5」から選手名のみ取得
+    // A列(0)のチーム名ごとに D列(3)〜H列(7)の選手名をまとめて取得
     function loadSheetData(inputUrl, shouldBroadcast) {
       var trimmed = (inputUrl || "").trim();
       var targetUrl = toCsvUrl(trimmed);
@@ -253,25 +291,56 @@
         })
         .then(function(csvText) {
           var lines = csvText.trim().split(/\r?\n/).slice(1);
-          var extracted = [];
+          var teamMap = {};
+          var teamOrder = [];
+          var totalPlayers = 0;
+
           for (var i = 0; i < lines.length; i++) {
             var cols = parseCsvLine(lines[i]);
+            var rowPlayers = [];
             for (var c = 3; c <= 7; c++) {
               var pName = (cols[c] || "").trim();
-              if (pName && extracted.indexOf(pName) === -1) {
-                extracted.push(pName);
+              if (pName) {
+                rowPlayers.push(pName);
+              }
+            }
+            if (rowPlayers.length === 0) continue;
+
+            var tName = (cols[0] || "").trim() || "チーム未設定";
+            if (!teamMap[tName]) {
+              teamMap[tName] = [];
+              teamOrder.push(tName);
+            }
+            for (var pIdx = 0; pIdx < rowPlayers.length; pIdx++) {
+              if (teamMap[tName].indexOf(rowPlayers[pIdx]) === -1) {
+                teamMap[tName].push(rowPlayers[pIdx]);
+                totalPlayers++;
               }
             }
           }
-          playerNameList = extracted;
+
+          var builtList = [];
+          for (var t = 0; t < teamOrder.length; t++) {
+            builtList.push({
+              team: teamOrder[t],
+              players: teamMap[teamOrder[t]]
+            });
+          }
+
+          teamRosterList = builtList;
           currentSheetUrl = trimmed;
           try { localStorage.setItem(SHEET_URL_KEY, trimmed); } catch (e) {}
+
           var sheetInput = document.getElementById("sheet-url-input");
           if (sheetInput && document.activeElement !== sheetInput) {
             sheetInput.value = trimmed;
           }
-          if (!isObsMode) refreshPlayerDropdowns();
-          setStatus("選手名読込完了（" + playerNameList.length + "名）");
+
+          if (!isObsMode) {
+            refreshTeamDropdowns();
+            refreshPlayerDropdowns();
+          }
+          setStatus("読込完了（" + teamRosterList.length + "チーム / " + totalPlayers + "名）");
           if (shouldBroadcast) {
             scheduleSync(true);
           }
@@ -282,7 +351,21 @@
     }
 
     function mergeMatchData(localData, remoteData) {
-      var result = { left: [], right: [] };
+      var result = {
+        leftTeam: localData.leftTeam || "",
+        rightTeam: localData.rightTeam || "",
+        teamUpdatedAt: Number(localData.teamUpdatedAt) || 0,
+        left: [],
+        right: []
+      };
+
+      var remoteTeamTs = Number(remoteData.teamUpdatedAt) || 0;
+      if (remoteTeamTs >= result.teamUpdatedAt) {
+        result.leftTeam = typeof remoteData.leftTeam === "string" ? remoteData.leftTeam : "";
+        result.rightTeam = typeof remoteData.rightTeam === "string" ? remoteData.rightTeam : "";
+        result.teamUpdatedAt = remoteTeamTs;
+      }
+
       var sides = ["left", "right"];
       for (var s = 0; s < sides.length; s++) {
         var side = sides[s];
@@ -314,7 +397,7 @@
       var now = Date.now();
       lastAppliedTimestamp = now;
       var payload = JSON.stringify({
-        type: "kda_result_v6",
+        type: "kda_result_v7",
         sender: CLIENT_ID,
         timestamp: now,
         sheetUrl: currentSheetUrl,
@@ -341,7 +424,7 @@
             var env = JSON.parse(event.data);
             if (!env || !env.message) return;
             var parsed = JSON.parse(env.message);
-            if (!parsed || parsed.type !== "kda_result_v6" || !parsed.data) return;
+            if (!parsed || parsed.type !== "kda_result_v7" || !parsed.data) return;
             if (!Array.isArray(parsed.data.left) || !Array.isArray(parsed.data.right)) return;
 
             var msgTime = Number(parsed.timestamp) || 0;
@@ -359,6 +442,7 @@
               if (parsed.sheetUrl && parsed.sheetUrl !== currentSheetUrl) {
                 loadSheetData(parsed.sheetUrl, false);
               }
+              refreshTeamDropdowns();
               syncEditorValues();
               setStatus("他端末の更新を同期しました (" + new Date().toLocaleTimeString("ja-JP") + ")");
             }
@@ -407,7 +491,62 @@
       }
     }
 
-    function populatePlayerSelectOptions(selectEl, currentName) {
+    function getTeamPlayers(teamName) {
+      if (!teamName) return null;
+      for (var i = 0; i < teamRosterList.length; i++) {
+        if (teamRosterList[i].team === teamName) {
+          return teamRosterList[i].players;
+        }
+      }
+      return null;
+    }
+
+    function populateTeamSelect(selectEl, selectedTeam) {
+      if (!selectEl) return;
+      selectEl.innerHTML = "";
+
+      var allOpt = document.createElement("option");
+      allOpt.value = "";
+      allOpt.textContent = "-- 全チーム（チーム別表示） --";
+      selectEl.appendChild(allOpt);
+
+      var found = false;
+      for (var i = 0; i < teamRosterList.length; i++) {
+        var tName = teamRosterList[i].team;
+        var opt = document.createElement("option");
+        opt.value = tName;
+        opt.textContent = tName + " (" + teamRosterList[i].players.length + "名)";
+        if (tName === selectedTeam) {
+          opt.selected = true;
+          found = true;
+        }
+        selectEl.appendChild(opt);
+      }
+
+      if (!found && selectedTeam) {
+        var savedOpt = document.createElement("option");
+        savedOpt.value = selectedTeam;
+        savedOpt.textContent = selectedTeam;
+        savedOpt.selected = true;
+        selectEl.appendChild(savedOpt);
+      } else if (!found) {
+        allOpt.selected = true;
+      }
+    }
+
+    function refreshTeamDropdowns() {
+      var leftSel = document.getElementById("team-select-left");
+      var rightSel = document.getElementById("team-select-right");
+      if (leftSel && document.activeElement !== leftSel) {
+        populateTeamSelect(leftSel, currentData.leftTeam);
+      }
+      if (rightSel && document.activeElement !== rightSel) {
+        populateTeamSelect(rightSel, currentData.rightTeam);
+      }
+    }
+
+    // チーム選択に応じて選手リストを生成（チーム指定時はそのチームのみ、未指定時はチーム別グループ表示）
+    function populatePlayerSelectOptions(selectEl, currentName, selectedTeam) {
       selectEl.innerHTML = "";
       var defOpt = document.createElement("option");
       defOpt.value = "";
@@ -415,16 +554,40 @@
       selectEl.appendChild(defOpt);
 
       var foundInList = false;
-      for (var i = 0; i < playerNameList.length; i++) {
-        var pName = playerNameList[i];
-        var opt = document.createElement("option");
-        opt.value = pName;
-        opt.textContent = pName;
-        if (pName === currentName) {
-          opt.selected = true;
-          foundInList = true;
+      var filteredPlayers = getTeamPlayers(selectedTeam);
+
+      if (filteredPlayers) {
+        // チームが選ばれている場合：そのチームの選手だけがまとまって並ぶ
+        for (var i = 0; i < filteredPlayers.length; i++) {
+          var pName = filteredPlayers[i];
+          var opt = document.createElement("option");
+          opt.value = pName;
+          opt.textContent = pName;
+          if (pName === currentName) {
+            opt.selected = true;
+            foundInList = true;
+          }
+          selectEl.appendChild(opt);
         }
-        selectEl.appendChild(opt);
+      } else {
+        // 全チーム表示の場合：チーム名ごとの optgroup でまとめる
+        for (var t = 0; t < teamRosterList.length; t++) {
+          var teamObj = teamRosterList[t];
+          var group = document.createElement("optgroup");
+          group.label = teamObj.team;
+          for (var p = 0; p < teamObj.players.length; p++) {
+            var memberName = teamObj.players[p];
+            var mOpt = document.createElement("option");
+            mOpt.value = memberName;
+            mOpt.textContent = memberName;
+            if (memberName === currentName && !foundInList) {
+              mOpt.selected = true;
+              foundInList = true;
+            }
+            group.appendChild(mOpt);
+          }
+          selectEl.appendChild(group);
+        }
       }
 
       if (!foundInList && currentName && currentName !== "Player") {
@@ -442,16 +605,37 @@
       var sides = ["left", "right"];
       for (var s = 0; s < sides.length; s++) {
         var side = sides[s];
+        var selectedTeam = side === "left" ? currentData.leftTeam : currentData.rightTeam;
         for (var idx = 0; idx < 5; idx++) {
           var ref = editorRefs[side][idx];
           if (ref && ref.playerSelect && document.activeElement !== ref.playerSelect) {
-            populatePlayerSelectOptions(ref.playerSelect, currentData[side][idx].name);
+            populatePlayerSelectOptions(ref.playerSelect, currentData[side][idx].name, selectedTeam);
           }
         }
       }
     }
 
-    // 上下の選手データ（名前・キャラ・K/D/A）を丸ごと入れ替え
+    // 選択したチームのメンバー（最大5名）をスロット1〜5に一括セット
+    function applySelectedTeamMembers(side) {
+      var selectedTeam = side === "left" ? currentData.leftTeam : currentData.rightTeam;
+      if (!selectedTeam) {
+        setStatus("先にチーム名を選択してください");
+        return;
+      }
+      var members = getTeamPlayers(selectedTeam);
+      if (!members || members.length === 0) {
+        setStatus("選択したチームに選手が登録されていません");
+        return;
+      }
+      var now = Date.now();
+      for (var i = 0; i < 5; i++) {
+        currentData[side][i].name = members[i] ? members[i] : "Player";
+        currentData[side][i].updatedAt = now;
+      }
+      syncEditorValues(true);
+      scheduleSync(true);
+    }
+
     function swapPlayers(side, idxA, idxB) {
       if (idxA < 0 || idxA >= 5 || idxB < 0 || idxB >= 5) return;
       var now = Date.now();
@@ -474,6 +658,7 @@
           if (!container) return;
           container.innerHTML = "";
           editorRefs[side] = [];
+          var selectedTeam = side === "left" ? currentData.leftTeam : currentData.rightTeam;
 
           for (var idx = 0; idx < 5; idx++) {
             (function(idx) {
@@ -483,7 +668,7 @@
 
               var playerSelect = document.createElement("select");
               playerSelect.className = "player-select";
-              populatePlayerSelectOptions(playerSelect, p.name);
+              populatePlayerSelectOptions(playerSelect, p.name, selectedTeam);
 
               var agentSelect = document.createElement("select");
               agentSelect.className = "agent-select";
@@ -555,7 +740,6 @@
                 })(stats[st]);
               }
 
-              // 上下入れ替えボタン（↑ / ↓）
               var moveWrap = document.createElement("div");
               moveWrap.className = "move-btns";
 
@@ -603,13 +787,14 @@
       var sides = ["left", "right"];
       for (var s = 0; s < sides.length; s++) {
         var side = sides[s];
+        var selectedTeam = side === "left" ? currentData.leftTeam : currentData.rightTeam;
         for (var idx = 0; idx < 5; idx++) {
           var p = currentData[side][idx];
           var ref = editorRefs[side][idx];
           if (!ref) continue;
 
           if (activeEl !== ref.playerSelect) {
-            populatePlayerSelectOptions(ref.playerSelect, p.name);
+            populatePlayerSelectOptions(ref.playerSelect, p.name, selectedTeam);
           }
           if (activeEl !== ref.agentSelect) {
             ref.agentSelect.value = p.agent;
@@ -625,7 +810,33 @@
     startNtfyListener();
 
     if (!isObsMode) {
+      refreshTeamDropdowns();
       buildEditorsOnce();
+
+      var teamSelectLeft = document.getElementById("team-select-left");
+      var teamSelectRight = document.getElementById("team-select-right");
+
+      teamSelectLeft.addEventListener("change", function(e) {
+        currentData.leftTeam = e.target.value;
+        currentData.teamUpdatedAt = Date.now();
+        refreshPlayerDropdowns();
+        scheduleSync(true);
+      });
+
+      teamSelectRight.addEventListener("change", function(e) {
+        currentData.rightTeam = e.target.value;
+        currentData.teamUpdatedAt = Date.now();
+        refreshPlayerDropdowns();
+        scheduleSync(true);
+      });
+
+      document.getElementById("apply-team-left").addEventListener("click", function() {
+        applySelectedTeamMembers("left");
+      });
+
+      document.getElementById("apply-team-right").addEventListener("click", function() {
+        applySelectedTeamMembers("right");
+      });
 
       var sheetInput = document.getElementById("sheet-url-input");
       var savedSheet = "";
@@ -653,6 +864,7 @@
 
       document.getElementById("force-sync-btn").addEventListener("click", function() {
         var now = Date.now();
+        currentData.teamUpdatedAt = now;
         var sides = ["left", "right"];
         for (var s = 0; s < sides.length; s++) {
           for (var i = 0; i < 5; i++) {
@@ -678,14 +890,12 @@
       });
 
       document.getElementById("reset-all-btn").addEventListener("click", function() {
-        if (!window.confirm("選手名・キャラ・K/D/Aをすべて初期状態にリセットしますか？")) {
+        if (!window.confirm("チーム選択・選手名・キャラ・K/D/Aをすべて初期状態にリセットしますか？")) {
           return;
         }
         var now = Date.now();
-        currentData = {
-          left: makeDefaultTeam(now),
-          right: makeDefaultTeam(now)
-        };
+        currentData = makeDefaultData(now);
+        refreshTeamDropdowns();
         syncEditorValues(true);
         scheduleSync(true);
       });
