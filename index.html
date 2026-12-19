@@ -8,7 +8,7 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', 'Noto Sans JP', sans-serif; }
     body { background-color: #1a1e24; color: #ffffff; }
 
-    /* ?obs 付与時は背景透過・パネル非表示・画面最下部に配置 */
+    /* ?obs 付与時は背景透過・管理UIすべて非表示・画面最下部に配置 */
     body.obs-mode {
       background-color: transparent !important;
       overflow: hidden;
@@ -18,11 +18,78 @@
       justify-content: flex-end;
       padding-bottom: 16px;
     }
-    body.obs-mode #control-panel { display: none !important; }
+    body.obs-mode #control-panel,
+    body.obs-mode #sync-monitor { display: none !important; }
 
     /* コントロールパネル（上部配置） */
     #control-panel { max-width: 1220px; margin: 20px auto; background: #252a34; padding: 20px; border-radius: 8px; border: 1px solid #3f4756; }
     #control-panel h2 { font-size: 18px; margin-bottom: 12px; }
+
+    /* 同期モニター（管理パネル最上部・?obs時は非表示） */
+    #sync-monitor {
+      background: #141820;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      font-size: 12px;
+    }
+    .mon-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .mon-title-wrap { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; color: #e2e8f0; }
+    .mon-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .mon-dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; display: inline-block; }
+    .mon-dot.connected { background: #10b981; box-shadow: 0 0 6px rgba(16, 185, 129, 0.7); }
+    .mon-dot.connecting { background: #f59e0b; }
+    .mon-dot.error { background: #ef4444; }
+    .mon-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    button.btn-mon-sync { background: #059669; padding: 5px 12px; font-size: 12px; }
+    button.btn-mon-sync:hover { background: #047857; }
+    button.btn-mon-reconnect { background: #0284c7; padding: 5px 12px; font-size: 12px; }
+    button.btn-mon-reconnect:hover { background: #0369a1; }
+
+    .mon-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 6px 14px;
+      margin-bottom: 8px;
+      color: #cbd5e1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+    }
+    .mon-item span.mon-label { color: #64748b; margin-right: 4px; }
+    .mon-log {
+      background: #0b0f16;
+      border: 1px solid #1e293b;
+      border-radius: 4px;
+      padding: 6px 8px;
+      height: 86px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.45;
+      color: #94a3b8;
+    }
+    .mon-log-line.ok { color: #6ee7b7; }
+    .mon-log-line.warn { color: #fcd34d; }
+    .mon-log-line.err { color: #fca5a5; }
+    .mon-log-line.info { color: #93c5fd; }
 
     .sheet-bar { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
     .sheet-bar input { flex: 1; background: #0f172a; color: #ffffff; border: 1px solid #475569; padding: 8px 10px; border-radius: 4px; font-size: 13px; }
@@ -30,8 +97,6 @@
     .panel-actions { margin: 0 0 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     button { background: #2563eb; color: white; border: none; padding: 8px 14px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; }
     button:hover { background: #1d4ed8; }
-    button.btn-sync { background: #059669; }
-    button.btn-sync:hover { background: #047857; }
     button.btn-copy { background: #7c3aed; }
     button.btn-copy:hover { background: #6d28d9; }
     button.btn-reset { background: #475569; }
@@ -88,13 +153,37 @@
   <!-- 操作用コントロールパネル（?obs がある場合は非表示） -->
   <div id="control-panel">
     <h2>配信リザルト コントロールパネル</h2>
+
+    <!-- 同期モニター（?obs 時は非表示） -->
+    <div id="sync-monitor">
+      <div class="mon-header">
+        <div class="mon-title-wrap">
+          <span>同期モニター</span>
+          <span class="mon-status-badge">
+            <span id="mon-status-dot" class="mon-dot connecting"></span>
+            <span id="mon-status-text">初期化中...</span>
+          </span>
+        </div>
+        <div class="mon-btns">
+          <button type="button" id="mon-force-sync-btn" class="btn-mon-sync">今すぐ強制同期</button>
+          <button type="button" id="mon-reconnect-btn" class="btn-mon-reconnect">再接続</button>
+        </div>
+      </div>
+      <div class="mon-grid">
+        <div class="mon-item"><span class="mon-label">トピック:</span><span id="mon-topic">-</span></div>
+        <div class="mon-item"><span class="mon-label">端末ID:</span><span id="mon-client-id">-</span></div>
+        <div class="mon-item"><span class="mon-label">最終送信:</span><span id="mon-last-tx">未送信</span></div>
+        <div class="mon-item"><span class="mon-label">最終受信:</span><span id="mon-last-rx">未受信</span></div>
+      </div>
+      <div id="mon-log" class="mon-log"></div>
+    </div>
+
     <div class="sheet-bar">
       <input type="text" id="sheet-url-input" placeholder="ここにスプレッドシートのURLを貼り付けて「読込・保存」を押してください">
       <button id="reload-sheet-btn">読込・保存</button>
     </div>
     <div class="panel-actions">
       <button id="copy-obs-url-btn" class="btn-copy">OBS用URLをコピー</button>
-      <button id="force-sync-btn" class="btn-sync">全員・OBSへ今すぐ再送信</button>
       <button id="reset-kda-btn" class="btn-reset">全K/D/Aを0にリセット</button>
       <button id="reset-all-btn" class="btn-reset-all">全リセット</button>
       <span id="status-msg">同期待機中...</span>
@@ -130,7 +219,19 @@
   </div>
 
   <script>
-    var NTFY_TOPIC_URL = "https://ntfy.sh/josefu_val_kda_result_2026";
+    // ==========================================
+    // 1. 同期・基本設定（api/publish.js と同じトピック名にしてください）
+    // ==========================================
+    var NTFY_TOPIC_NAME = "josefu_val_overlay_2026_secret_middle";
+    var NTFY_TOPIC_URL = "https://ntfy.sh/" + NTFY_TOPIC_NAME;
+    var PUBLISH_API_URL = "/api/publish";
+    var PAYLOAD_TYPE = "val_kda_v8";
+    var MAX_PAYLOAD_BYTES = 4096;
+
+    var DEBOUNCE_INPUT_MS = 350;  // 数値・文字入力デバウンス（429対策）
+    var DEBOUNCE_ACTION_MS = 50;  // セレクト変更・ボタン操作デバウンス
+    var SSE_RECONNECT_MS = 3000;  // SSE切断時の自動再接続間隔
+
     var DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/1Re5VdnrfPfltnB3FHAwRnLnnZouEr-Fiz9AcImPxMa4/edit?gid=0#gid=0";
     var IMAGE_DIR = "./images/";
     var IMAGE_EXT = ".png";
@@ -142,20 +243,33 @@
       ["センチネル", "Chamber,Cypher,Deadlock,Killjoy,Sage,Veto,Vyse"]
     ];
 
-    var isObsMode = window.location.search.indexOf("obs") !== -1;
+    // ==========================================
+    // 2. ?obs 判定とクライアント状態
+    // ==========================================
+    var isObsMode = new URLSearchParams(window.location.search).has("obs");
     if (isObsMode) {
       document.body.classList.add("obs-mode");
     }
 
-    var CLIENT_ID = Math.random().toString(36).slice(2, 10);
-    var STORAGE_KEY = "val_kda_data_v7";
-    var SHEET_URL_KEY = "val_kda_sheet_v7";
+    var CLIENT_ID = "c_" + Math.random().toString(36).slice(2, 10);
+    var STORAGE_KEY = "val_kda_data_v8";
+    var SHEET_ID_KEY = "val_kda_sheet_id_v8";
+    var SHEET_GID_KEY = "val_kda_sheet_gid_v8";
 
-    // [{ team: "チーム名", players: ["選手1", "選手2", ...] }, ...]
+    // スプレッドシートから取得したマスターリスト（ntfy送信JSONには絶対に含めない）
     var teamRosterList = [];
-    var currentSheetUrl = "";
+    var currentSheetId = "";
+    var currentSheetGid = "0";
+    var loadedSheetKey = "";
+
     var lastAppliedTimestamp = 0;
+    var lastEventId = "";
+    var seenEventIds = [];
     var syncTimer = null;
+    var sseSource = null;
+    var reconnectTimer = null;
+    var isPublishing = false;
+    var monitorLogs = [];
 
     var editorRefs = { left: [], right: [] };
 
@@ -163,7 +277,7 @@
       var ts = timestamp || 0;
       var arr = [];
       for (var i = 0; i < 5; i++) {
-        arr.push({ name: "Player", agent: "Jett", k: 0, d: 0, a: 0, updatedAt: ts });
+        arr.push({ name: "Player", agent: "Jett", k: 0, d: 0, a: 0, u: ts });
       }
       return arr;
     }
@@ -179,16 +293,46 @@
       };
     }
 
+    function normalizeSlot(item) {
+      if (!item || typeof item !== "object") {
+        return { name: "Player", agent: "Jett", k: 0, d: 0, a: 0, u: 0 };
+      }
+      var ts = typeof item.u === "number" ? item.u : (typeof item.updatedAt === "number" ? item.updatedAt : 0);
+      return {
+        name: typeof item.name === "string" && item.name ? item.name : "Player",
+        agent: typeof item.agent === "string" && item.agent ? item.agent : "Jett",
+        k: parseInt(item.k, 10) || 0,
+        d: parseInt(item.d, 10) || 0,
+        a: parseInt(item.a, 10) || 0,
+        u: ts
+      };
+    }
+
+    function normalizeState(obj) {
+      var base = makeDefaultData(0);
+      if (!obj || typeof obj !== "object") return base;
+      base.leftTeam = typeof obj.leftTeam === "string" ? obj.leftTeam : "";
+      base.rightTeam = typeof obj.rightTeam === "string" ? obj.rightTeam : "";
+      base.teamUpdatedAt = Number(obj.teamUpdatedAt) || 0;
+      var sides = ["left", "right"];
+      for (var s = 0; s < sides.length; s++) {
+        var side = sides[s];
+        var srcArr = Array.isArray(obj[side]) ? obj[side] : [];
+        base[side] = [];
+        for (var i = 0; i < 5; i++) {
+          base[side].push(normalizeSlot(srcArr[i]));
+        }
+      }
+      return base;
+    }
+
     function loadBackup() {
       try {
         var raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           var obj = JSON.parse(raw);
           if (obj && Array.isArray(obj.left) && Array.isArray(obj.right)) {
-            if (typeof obj.leftTeam !== "string") obj.leftTeam = "";
-            if (typeof obj.rightTeam !== "string") obj.rightTeam = "";
-            if (typeof obj.teamUpdatedAt !== "number") obj.teamUpdatedAt = 0;
-            return obj;
+            return normalizeState(obj);
           }
         }
       } catch (e) {}
@@ -201,11 +345,543 @@
 
     var currentData = loadBackup();
 
+    function nextTimestamp() {
+      var now = Date.now();
+      if (now <= lastAppliedTimestamp) {
+        now = lastAppliedTimestamp + 1;
+      }
+      return now;
+    }
+
+    function getUtf8Bytes(str) {
+      if (typeof TextEncoder !== "undefined") {
+        return new TextEncoder().encode(str).length;
+      }
+      return unescape(encodeURIComponent(str)).length;
+    }
+
+    function nowTimeStr() {
+      return new Date().toLocaleTimeString("ja-JP", { hour12: false });
+    }
+
+    function recordEventId(id) {
+      if (!id) return false;
+      if (seenEventIds.indexOf(id) !== -1) return true;
+      seenEventIds.push(id);
+      if (seenEventIds.length > 100) {
+        seenEventIds.shift();
+      }
+      lastEventId = id;
+      return false;
+    }
+
+    // ==========================================
+    // 3. 同期モニターUI（?obs時はスキップ）
+    // ==========================================
     function setStatus(msg) {
       var el = document.getElementById("status-msg");
       if (el) el.textContent = msg;
     }
 
+    function setMonitorStatus(kind, text) {
+      if (isObsMode) return;
+      var dot = document.getElementById("mon-status-dot");
+      var label = document.getElementById("mon-status-text");
+      if (dot) dot.className = "mon-dot " + kind;
+      if (label) label.textContent = text;
+    }
+
+    function setMonitorTx(text) {
+      if (isObsMode) return;
+      var el = document.getElementById("mon-last-tx");
+      if (el) el.textContent = text;
+    }
+
+    function setMonitorRx(text) {
+      if (isObsMode) return;
+      var el = document.getElementById("mon-last-rx");
+      if (el) el.textContent = text;
+    }
+
+    function addMonitorLog(level, msg) {
+      if (isObsMode) return;
+      var logEl = document.getElementById("mon-log");
+      if (!logEl) return;
+      monitorLogs.push({ time: nowTimeStr(), level: level || "", msg: msg });
+      if (monitorLogs.length > 30) monitorLogs.shift();
+
+      var html = "";
+      for (var i = monitorLogs.length - 1; i >= 0; i--) {
+        var entry = monitorLogs[i];
+        html += '<div class="mon-log-line ' + esc(entry.level) + '">[' + esc(entry.time) + '] ' + esc(entry.msg) + '</div>';
+      }
+      logEl.innerHTML = html;
+    }
+
+    function initMonitorUi() {
+      if (isObsMode) return;
+      var topicEl = document.getElementById("mon-topic");
+      var clientEl = document.getElementById("mon-client-id");
+      if (topicEl) topicEl.textContent = NTFY_TOPIC_NAME;
+      if (clientEl) clientEl.textContent = CLIENT_ID;
+      setMonitorStatus("connecting", "起動中...");
+      addMonitorLog("info", "同期モニター開始 (送信: " + PUBLISH_API_URL + " / 受信: ntfy.sh直結)");
+    }
+
+    // ==========================================
+    // 4. スプレッドシート情報・読込処理
+    // ==========================================
+    function extractSheetInfo(rawUrl) {
+      var url = (rawUrl || "").trim();
+      if (!url) return { sheetId: "", sheetGid: "0" };
+      var m = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (m) {
+        var g = url.match(/[#&?]gid=([0-9]+)/);
+        return { sheetId: m[1], sheetGid: g ? g[1] : "0" };
+      }
+      return { sheetId: "", sheetGid: "0" };
+    }
+
+    function buildCsvUrlFromId(sheetId, gid) {
+      if (!sheetId) return "";
+      return "https://docs.google.com/spreadsheets/d/" + sheetId + "/gviz/tq?tqx=out:csv&gid=" + (gid || "0");
+    }
+
+    function buildEditUrlFromId(sheetId, gid) {
+      if (!sheetId) return "";
+      var g = gid || "0";
+      return "https://docs.google.com/spreadsheets/d/" + sheetId + "/edit?gid=" + g + "#gid=" + g;
+    }
+
+    function toCsvUrl(rawUrl) {
+      var url = (rawUrl || "").trim();
+      if (!url) return "";
+      if (url.indexOf("output=csv") !== -1 || url.indexOf("tqx=out:csv") !== -1) return url;
+      var info = extractSheetInfo(url);
+      if (info.sheetId) return buildCsvUrlFromId(info.sheetId, info.sheetGid);
+      return url;
+    }
+
+    function parseCsvLine(line) {
+      var cols = [];
+      var cur = "";
+      var inQuotes = false;
+      for (var i = 0; i < line.length; i++) {
+        var ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === "," && !inQuotes) {
+          cols.push(cur.trim());
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      cols.push(cur.trim());
+      return cols;
+    }
+
+    function loadSheetData(inputUrl, shouldBroadcast) {
+      var trimmed = (inputUrl || "").trim();
+      var targetUrl = toCsvUrl(trimmed);
+      if (!targetUrl) {
+        setStatus("スプレッドシートのURLを入力してください");
+        return;
+      }
+
+      var info = extractSheetInfo(trimmed);
+      setStatus("スプレッドシート読込中...");
+      var sep = targetUrl.indexOf("?") !== -1 ? "&" : "?";
+
+      fetch(targetUrl + sep + "t=" + Date.now())
+        .then(function(res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.text();
+        })
+        .then(function(csvText) {
+          var lines = csvText.trim().split(/\r?\n/).slice(1);
+          var teamMap = {};
+          var teamOrder = [];
+          var totalPlayers = 0;
+
+          for (var i = 0; i < lines.length; i++) {
+            var cols = parseCsvLine(lines[i]);
+            var rowPlayers = [];
+            for (var c = 3; c <= 7; c++) {
+              var pName = (cols[c] || "").trim();
+              if (pName) rowPlayers.push(pName);
+            }
+            if (rowPlayers.length === 0) continue;
+
+            var tName = (cols[0] || "").trim() || "チーム未設定";
+            if (!teamMap[tName]) {
+              teamMap[tName] = [];
+              teamOrder.push(tName);
+            }
+            for (var pIdx = 0; pIdx < rowPlayers.length; pIdx++) {
+              if (teamMap[tName].indexOf(rowPlayers[pIdx]) === -1) {
+                teamMap[tName].push(rowPlayers[pIdx]);
+                totalPlayers++;
+              }
+            }
+          }
+
+          var builtList = [];
+          for (var t = 0; t < teamOrder.length; t++) {
+            builtList.push({ team: teamOrder[t], players: teamMap[teamOrder[t]] });
+          }
+
+          teamRosterList = builtList;
+
+          if (info.sheetId) {
+            currentSheetId = info.sheetId;
+            currentSheetGid = info.sheetGid;
+            loadedSheetKey = info.sheetId + ":" + info.sheetGid;
+            try {
+              localStorage.setItem(SHEET_ID_KEY, currentSheetId);
+              localStorage.setItem(SHEET_GID_KEY, currentSheetGid);
+            } catch (e) {}
+
+            var sheetInput = document.getElementById("sheet-url-input");
+            if (sheetInput && document.activeElement !== sheetInput) {
+              sheetInput.value = buildEditUrlFromId(currentSheetId, currentSheetGid);
+            }
+          }
+
+          if (!isObsMode) {
+            refreshTeamDropdowns();
+            refreshPlayerDropdowns();
+          }
+
+          var summary = "読込完了（" + teamRosterList.length + "チーム / " + totalPlayers + "名）";
+          setStatus(summary);
+          addMonitorLog("ok", "シート取得完了: " + (currentSheetId || "URL指定") + " (" + teamRosterList.length + "T / " + totalPlayers + "名)");
+
+          if (shouldBroadcast) {
+            scheduleSync(DEBOUNCE_ACTION_MS, "シートID更新");
+          }
+        })
+        .catch(function(err) {
+          var errMsg = "スプレッドシート読込失敗（公開設定・URLを確認してください）";
+          setStatus(errMsg);
+          addMonitorLog("err", "シート取得失敗: " + (err && err.message ? err.message : "unknown"));
+        });
+    }
+
+    function maybeReloadSheetById(remoteSheetId, remoteSheetGid) {
+      if (isObsMode || !remoteSheetId) return;
+      var gid = remoteSheetGid || "0";
+      var remoteKey = remoteSheetId + ":" + gid;
+      if (remoteKey === loadedSheetKey) return;
+
+      addMonitorLog("info", "新sheetId受信のためシート自動再取得: " + remoteSheetId + " (gid=" + gid + ")");
+      currentSheetId = remoteSheetId;
+      currentSheetGid = gid;
+      var editUrl = buildEditUrlFromId(remoteSheetId, gid);
+      var sheetInput = document.getElementById("sheet-url-input");
+      if (sheetInput && document.activeElement !== sheetInput) {
+        sheetInput.value = editUrl;
+      }
+      loadSheetData(editUrl, false);
+    }
+
+    // ==========================================
+    // 5. マージ・送信（/api/publish経由）
+    // ==========================================
+    function mergeMatchData(localData, remoteData) {
+      var result = {
+        leftTeam: localData.leftTeam || "",
+        rightTeam: localData.rightTeam || "",
+        teamUpdatedAt: Number(localData.teamUpdatedAt) || 0,
+        left: [],
+        right: []
+      };
+
+      var remoteTeamTs = Number(remoteData.teamUpdatedAt) || 0;
+      if (remoteTeamTs >= result.teamUpdatedAt) {
+        result.leftTeam = typeof remoteData.leftTeam === "string" ? remoteData.leftTeam : "";
+        result.rightTeam = typeof remoteData.rightTeam === "string" ? remoteData.rightTeam : "";
+        result.teamUpdatedAt = remoteTeamTs;
+      }
+
+      var sides = ["left", "right"];
+      for (var s = 0; s < sides.length; s++) {
+        var side = sides[s];
+        var lArr = localData[side] || [];
+        var rArr = remoteData[side] || [];
+        for (var i = 0; i < 5; i++) {
+          var lItem = normalizeSlot(lArr[i]);
+          var rItem = normalizeSlot(rArr[i]);
+          result[side].push(rItem.u >= lItem.u ? rItem : lItem);
+        }
+      }
+      return result;
+    }
+
+    // 送信JSON構築（全チーム・全選手マスターは絶対に含めない）
+    function buildLightweightPayload(ts) {
+      var payloadObj = {
+        t: PAYLOAD_TYPE,
+        sender: CLIENT_ID,
+        ts: ts,
+        sheetId: currentSheetId,
+        sheetGid: currentSheetGid,
+        state: {
+          leftTeam: currentData.leftTeam || "",
+          rightTeam: currentData.rightTeam || "",
+          teamUpdatedAt: Number(currentData.teamUpdatedAt) || 0,
+          left: currentData.left.map(normalizeSlot),
+          right: currentData.right.map(normalizeSlot)
+        }
+      };
+      return JSON.stringify(payloadObj);
+    }
+
+    function scheduleSync(delayMs, reason) {
+      renderOverlay(currentData);
+      saveBackup(currentData);
+      if (syncTimer) clearTimeout(syncTimer);
+
+      if (delayMs <= 0) {
+        postViaPublishApi(reason || "強制同期");
+      } else {
+        syncTimer = setTimeout(function() {
+          syncTimer = null;
+          postViaPublishApi(reason || "変更送信");
+        }, delayMs);
+      }
+    }
+
+    function postViaPublishApi(reason) {
+      var ts = nextTimestamp();
+      lastAppliedTimestamp = ts;
+
+      var bodyStr = buildLightweightPayload(ts);
+      var bytes = getUtf8Bytes(bodyStr);
+
+      if (bytes > MAX_PAYLOAD_BYTES) {
+        setStatus("送信エラー: データが4KB上限を超えています (" + bytes + "B)");
+        setMonitorTx(nowTimeStr() + " (超過中止: " + bytes + " B)");
+        addMonitorLog("err", "4KB上限超過のため送信中止: " + bytes + " B");
+        return;
+      }
+
+      isPublishing = true;
+      fetch(PUBLISH_API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: bodyStr
+      })
+        .then(function(res) {
+          return res.json().catch(function() { return {}; }).then(function(json) {
+            return { ok: res.ok, status: res.status, json: json };
+          });
+        })
+        .then(function(result) {
+          isPublishing = false;
+          if (result.ok) {
+            var timeStr = nowTimeStr();
+            setStatus("同期完了 (" + timeStr + " / " + bytes + " B)");
+            setMonitorTx(timeStr + " (" + bytes + " B / 4096 B)");
+            addMonitorLog("ok", "送信成功 [" + (reason || "更新") + "] " + bytes + " B");
+            if (result.json && result.json.id) {
+              recordEventId(result.json.id);
+            }
+          } else if (result.status === 429) {
+            setStatus("送信制限 (429): 少し待ってから再操作してください");
+            setMonitorTx(nowTimeStr() + " (429エラー / " + bytes + " B)");
+            addMonitorLog("warn", "送信429レート制限 (" + bytes + " B)");
+          } else {
+            setStatus("送信エラー (" + result.status + ")");
+            setMonitorTx(nowTimeStr() + " (失敗:" + result.status + " / " + bytes + " B)");
+            addMonitorLog("err", "送信失敗 HTTP " + result.status + " " + (result.json.error || ""));
+          }
+        })
+        .catch(function(err) {
+          isPublishing = false;
+          setStatus("通信エラー (/api/publish)");
+          setMonitorTx(nowTimeStr() + " (通信エラー)");
+          addMonitorLog("err", "/api/publish 通信失敗: " + (err && err.message ? err.message : "unknown"));
+        });
+    }
+
+    // ==========================================
+    // 6. 受信（起動時poll + SSE直接購読・3秒自動再接続）
+    // ==========================================
+    function parseNtfyEnvelope(rawLine) {
+      try {
+        var env = JSON.parse(rawLine);
+        if (!env || env.event !== "message" || !env.message) return null;
+        var parsed = JSON.parse(env.message);
+        if (!parsed || parsed.t !== PAYLOAD_TYPE || !parsed.state) return null;
+        if (!Array.isArray(parsed.state.left) || !Array.isArray(parsed.state.right)) return null;
+        return { env: env, parsed: parsed, bytes: getUtf8Bytes(env.message) };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function pollLatestState() {
+      var pollUrl = NTFY_TOPIC_URL + "/json?poll=1&since=24h";
+      setMonitorStatus("connecting", "履歴復元中...");
+
+      return fetch(pollUrl, { cache: "no-store" })
+        .then(function(res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.text();
+        })
+        .then(function(ndjsonText) {
+          var lines = ndjsonText.trim() ? ndjsonText.trim().split(/\r?\n/) : [];
+          var matched = [];
+
+          for (var i = 0; i < lines.length; i++) {
+            var item = parseNtfyEnvelope(lines[i]);
+            if (!item) continue;
+            recordEventId(item.env.id);
+            matched.push(item);
+          }
+
+          if (matched.length === 0) {
+            addMonitorLog("info", "過去24hの復元データなし");
+            return;
+          }
+
+          matched.sort(function(a, b) {
+            return (Number(a.parsed.ts) || 0) - (Number(b.parsed.ts) || 0);
+          });
+
+          var mergedState = currentData;
+          var latestItem = matched[matched.length - 1];
+          for (var m = 0; m < matched.length; m++) {
+            mergedState = mergeMatchData(mergedState, matched[m].parsed.state);
+            var msgTs = Number(matched[m].parsed.ts) || 0;
+            if (msgTs > lastAppliedTimestamp) lastAppliedTimestamp = msgTs;
+          }
+
+          currentData = mergedState;
+          saveBackup(currentData);
+          renderOverlay(currentData);
+
+          setMonitorRx(nowTimeStr() + " (" + latestItem.bytes + " B / 復元)");
+          addMonitorLog("ok", "履歴復元完了: " + matched.length + "件反映 (最新 " + latestItem.bytes + " B)");
+
+          if (!isObsMode) {
+            refreshTeamDropdowns();
+            syncEditorValues(false);
+            if (latestItem.parsed.sheetId) {
+              maybeReloadSheetById(latestItem.parsed.sheetId, latestItem.parsed.sheetGid);
+            }
+          }
+        })
+        .catch(function(err) {
+          addMonitorLog("warn", "履歴復元失敗: " + (err && err.message ? err.message : "unknown"));
+        });
+    }
+
+    function closeSseConnection() {
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      if (sseSource) {
+        try { sseSource.close(); } catch (e) {}
+        sseSource = null;
+      }
+    }
+
+    function scheduleSseReconnect() {
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      setMonitorStatus("error", "切断・3秒後に再接続");
+      reconnectTimer = setTimeout(function() {
+        reconnectTimer = null;
+        connectSse();
+      }, SSE_RECONNECT_MS);
+    }
+
+    function connectSse() {
+      closeSseConnection();
+      var sseUrl = NTFY_TOPIC_URL + "/sse" + (lastEventId ? "?since=" + encodeURIComponent(lastEventId) : "");
+      setMonitorStatus("connecting", "SSE接続中...");
+
+      try {
+        var es = new EventSource(sseUrl);
+        sseSource = es;
+
+        es.onopen = function() {
+          if (sseSource !== es) return;
+          setMonitorStatus("connected", "接続中 (SSE)");
+          addMonitorLog("ok", "SSE接続確立");
+        };
+
+        es.onmessage = function(event) {
+          if (sseSource !== es) return;
+          var item = parseNtfyEnvelope(event.data);
+          if (!item) return;
+
+          if (recordEventId(item.env.id)) {
+            return;
+          }
+
+          var parsed = item.parsed;
+          var msgTs = Number(parsed.ts) || 0;
+          if (msgTs > lastAppliedTimestamp) {
+            lastAppliedTimestamp = msgTs;
+          }
+
+          // 自分の送信の折り返し受信は無視（入力中の値を絶対に上書きしない）
+          if (parsed.sender === CLIENT_ID) {
+            setMonitorRx(nowTimeStr() + " (" + item.bytes + " B / 折り返し無視)");
+            addMonitorLog("info", "自分送信の折り返し受信を無視 (" + item.bytes + " B)");
+            return;
+          }
+
+          currentData = mergeMatchData(currentData, parsed.state);
+          saveBackup(currentData);
+          renderOverlay(currentData);
+
+          var timeStr = nowTimeStr();
+          setMonitorRx(timeStr + " (" + item.bytes + " B)");
+          addMonitorLog("ok", "受信反映 from " + parsed.sender + " (" + item.bytes + " B)");
+
+          if (!isObsMode) {
+            if (parsed.sheetId) {
+              maybeReloadSheetById(parsed.sheetId, parsed.sheetGid);
+            }
+            refreshTeamDropdowns();
+            syncEditorValues(false);
+            setStatus("他端末の更新を同期しました (" + timeStr + ")");
+          }
+        };
+
+        es.onerror = function() {
+          if (sseSource !== es) return;
+          try { es.close(); } catch (e) {}
+          sseSource = null;
+          addMonitorLog("err", "SSE切断: 3秒後に自動再接続します");
+          scheduleSseReconnect();
+        };
+      } catch (err) {
+        addMonitorLog("err", "SSE開始エラー: " + (err && err.message ? err.message : "unknown"));
+        scheduleSseReconnect();
+      }
+    }
+
+    function manualReconnect() {
+      addMonitorLog("info", "手動再接続を実行");
+      closeSseConnection();
+      pollLatestState().then(function() {
+        connectSse();
+      });
+    }
+
+    // ==========================================
+    // 7. 描画・ユーティリティ
+    // ==========================================
     function getObsUrl() {
       try {
         var urlObj = new URL(window.location.href);
@@ -236,219 +912,6 @@
           reject(err);
         }
       });
-    }
-
-    function toCsvUrl(rawUrl) {
-      var url = (rawUrl || "").trim();
-      if (!url) return "";
-      if (url.indexOf("output=csv") !== -1 || url.indexOf("tqx=out:csv") !== -1) return url;
-      var m = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-      if (m) {
-        var g = url.match(/[#&?]gid=([0-9]+)/);
-        return "https://docs.google.com/spreadsheets/d/" + m[1] + "/gviz/tq?tqx=out:csv" + (g ? "&gid=" + g[1] : "");
-      }
-      return url;
-    }
-
-    function parseCsvLine(line) {
-      var cols = [];
-      var cur = "";
-      var inQuotes = false;
-      for (var i = 0; i < line.length; i++) {
-        var ch = line[i];
-        if (ch === '"') {
-          if (inQuotes && line[i + 1] === '"') {
-            cur += '"';
-            i++;
-          } else {
-            inQuotes = !inQuotes;
-          }
-        } else if (ch === "," && !inQuotes) {
-          cols.push(cur.trim());
-          cur = "";
-        } else {
-          cur += ch;
-        }
-      }
-      cols.push(cur.trim());
-      return cols;
-    }
-
-    // A列(0)のチーム名ごとに D列(3)〜H列(7)の選手名をまとめて取得
-    function loadSheetData(inputUrl, shouldBroadcast) {
-      var trimmed = (inputUrl || "").trim();
-      var targetUrl = toCsvUrl(trimmed);
-      if (!targetUrl) {
-        setStatus("スプレッドシートのURLを入力してください");
-        return;
-      }
-      setStatus("スプレッドシート読込中...");
-      var sep = targetUrl.indexOf("?") !== -1 ? "&" : "?";
-      fetch(targetUrl + sep + "t=" + Date.now())
-        .then(function(res) {
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          return res.text();
-        })
-        .then(function(csvText) {
-          var lines = csvText.trim().split(/\r?\n/).slice(1);
-          var teamMap = {};
-          var teamOrder = [];
-          var totalPlayers = 0;
-
-          for (var i = 0; i < lines.length; i++) {
-            var cols = parseCsvLine(lines[i]);
-            var rowPlayers = [];
-            for (var c = 3; c <= 7; c++) {
-              var pName = (cols[c] || "").trim();
-              if (pName) {
-                rowPlayers.push(pName);
-              }
-            }
-            if (rowPlayers.length === 0) continue;
-
-            var tName = (cols[0] || "").trim() || "チーム未設定";
-            if (!teamMap[tName]) {
-              teamMap[tName] = [];
-              teamOrder.push(tName);
-            }
-            for (var pIdx = 0; pIdx < rowPlayers.length; pIdx++) {
-              if (teamMap[tName].indexOf(rowPlayers[pIdx]) === -1) {
-                teamMap[tName].push(rowPlayers[pIdx]);
-                totalPlayers++;
-              }
-            }
-          }
-
-          var builtList = [];
-          for (var t = 0; t < teamOrder.length; t++) {
-            builtList.push({
-              team: teamOrder[t],
-              players: teamMap[teamOrder[t]]
-            });
-          }
-
-          teamRosterList = builtList;
-          currentSheetUrl = trimmed;
-          try { localStorage.setItem(SHEET_URL_KEY, trimmed); } catch (e) {}
-
-          var sheetInput = document.getElementById("sheet-url-input");
-          if (sheetInput && document.activeElement !== sheetInput) {
-            sheetInput.value = trimmed;
-          }
-
-          if (!isObsMode) {
-            refreshTeamDropdowns();
-            refreshPlayerDropdowns();
-          }
-          setStatus("読込完了（" + teamRosterList.length + "チーム / " + totalPlayers + "名）");
-          if (shouldBroadcast) {
-            scheduleSync(true);
-          }
-        })
-        .catch(function() {
-          setStatus("スプレッドシート読込失敗（公開設定・URLを確認してください）");
-        });
-    }
-
-    function mergeMatchData(localData, remoteData) {
-      var result = {
-        leftTeam: localData.leftTeam || "",
-        rightTeam: localData.rightTeam || "",
-        teamUpdatedAt: Number(localData.teamUpdatedAt) || 0,
-        left: [],
-        right: []
-      };
-
-      var remoteTeamTs = Number(remoteData.teamUpdatedAt) || 0;
-      if (remoteTeamTs >= result.teamUpdatedAt) {
-        result.leftTeam = typeof remoteData.leftTeam === "string" ? remoteData.leftTeam : "";
-        result.rightTeam = typeof remoteData.rightTeam === "string" ? remoteData.rightTeam : "";
-        result.teamUpdatedAt = remoteTeamTs;
-      }
-
-      var sides = ["left", "right"];
-      for (var s = 0; s < sides.length; s++) {
-        var side = sides[s];
-        var lArr = localData[side] || [];
-        var rArr = remoteData[side] || [];
-        for (var i = 0; i < 5; i++) {
-          var lItem = lArr[i] || { name: "Player", agent: "Jett", k: 0, d: 0, a: 0, updatedAt: 0 };
-          var rItem = rArr[i] || { name: "Player", agent: "Jett", k: 0, d: 0, a: 0, updatedAt: 0 };
-          var lTime = Number(lItem.updatedAt) || 0;
-          var rTime = Number(rItem.updatedAt) || 0;
-          result[side].push(rTime >= lTime ? rItem : lItem);
-        }
-      }
-      return result;
-    }
-
-    function scheduleSync(immediate) {
-      renderOverlay(currentData);
-      saveBackup(currentData);
-      if (syncTimer) clearTimeout(syncTimer);
-      if (immediate) {
-        postToNtfy();
-      } else {
-        syncTimer = setTimeout(postToNtfy, 120);
-      }
-    }
-
-    function postToNtfy() {
-      var now = Date.now();
-      lastAppliedTimestamp = now;
-      var payload = JSON.stringify({
-        type: "kda_result_v7",
-        sender: CLIENT_ID,
-        timestamp: now,
-        sheetUrl: currentSheetUrl,
-        data: currentData
-      });
-      fetch(NTFY_TOPIC_URL, { method: "POST", body: payload })
-        .then(function(res) {
-          if (res.ok) {
-            setStatus("全員・OBSへ同期完了 (" + new Date().toLocaleTimeString("ja-JP") + ")");
-          } else {
-            setStatus("ntfy送信エラー");
-          }
-        })
-        .catch(function() {
-          setStatus("通信エラー");
-        });
-    }
-
-    function startNtfyListener() {
-      try {
-        var es = new EventSource(NTFY_TOPIC_URL + "/sse?since=10");
-        es.onmessage = function(event) {
-          try {
-            var env = JSON.parse(event.data);
-            if (!env || !env.message) return;
-            var parsed = JSON.parse(env.message);
-            if (!parsed || parsed.type !== "kda_result_v7" || !parsed.data) return;
-            if (!Array.isArray(parsed.data.left) || !Array.isArray(parsed.data.right)) return;
-
-            var msgTime = Number(parsed.timestamp) || 0;
-            if (msgTime < lastAppliedTimestamp) return;
-            lastAppliedTimestamp = msgTime;
-
-            var fromSelf = parsed.sender === CLIENT_ID;
-            if (fromSelf) return;
-
-            currentData = mergeMatchData(currentData, parsed.data);
-            saveBackup(currentData);
-            renderOverlay(currentData);
-
-            if (!isObsMode) {
-              if (parsed.sheetUrl && parsed.sheetUrl !== currentSheetUrl) {
-                loadSheetData(parsed.sheetUrl, false);
-              }
-              refreshTeamDropdowns();
-              syncEditorValues();
-              setStatus("他端末の更新を同期しました (" + new Date().toLocaleTimeString("ja-JP") + ")");
-            }
-          } catch (e) {}
-        };
-      } catch (e) {}
     }
 
     function getImgPath(agentName) {
@@ -545,7 +1008,6 @@
       }
     }
 
-    // チーム選択に応じて選手リストを生成（チーム指定時はそのチームのみ、未指定時はチーム別グループ表示）
     function populatePlayerSelectOptions(selectEl, currentName, selectedTeam) {
       selectEl.innerHTML = "";
       var defOpt = document.createElement("option");
@@ -557,7 +1019,6 @@
       var filteredPlayers = getTeamPlayers(selectedTeam);
 
       if (filteredPlayers) {
-        // チームが選ばれている場合：そのチームの選手だけがまとまって並ぶ
         for (var i = 0; i < filteredPlayers.length; i++) {
           var pName = filteredPlayers[i];
           var opt = document.createElement("option");
@@ -570,7 +1031,6 @@
           selectEl.appendChild(opt);
         }
       } else {
-        // 全チーム表示の場合：チーム名ごとの optgroup でまとめる
         for (var t = 0; t < teamRosterList.length; t++) {
           var teamObj = teamRosterList[t];
           var group = document.createElement("optgroup");
@@ -615,7 +1075,6 @@
       }
     }
 
-    // 選択したチームのメンバー（最大5名）をスロット1〜5に一括セット
     function applySelectedTeamMembers(side) {
       var selectedTeam = side === "left" ? currentData.leftTeam : currentData.rightTeam;
       if (!selectedTeam) {
@@ -627,27 +1086,26 @@
         setStatus("選択したチームに選手が登録されていません");
         return;
       }
-      var now = Date.now();
+      var ts = nextTimestamp();
       for (var i = 0; i < 5; i++) {
         currentData[side][i].name = members[i] ? members[i] : "Player";
-        currentData[side][i].updatedAt = now;
+        currentData[side][i].u = ts;
       }
       syncEditorValues(true);
-      scheduleSync(true);
+      scheduleSync(DEBOUNCE_ACTION_MS, "チーム一括反映 (" + side.toUpperCase() + ")");
     }
 
     function swapPlayers(side, idxA, idxB) {
       if (idxA < 0 || idxA >= 5 || idxB < 0 || idxB >= 5) return;
-      var now = Date.now();
+      var ts = nextTimestamp();
       var temp = currentData[side][idxA];
       currentData[side][idxA] = currentData[side][idxB];
       currentData[side][idxB] = temp;
-
-      currentData[side][idxA].updatedAt = now;
-      currentData[side][idxB].updatedAt = now;
+      currentData[side][idxA].u = ts;
+      currentData[side][idxB].u = ts;
 
       syncEditorValues(true);
-      scheduleSync(true);
+      scheduleSync(DEBOUNCE_ACTION_MS, "選手入れ替え (" + side.toUpperCase() + ")");
     }
 
     function buildEditorsOnce() {
@@ -703,14 +1161,14 @@
 
               playerSelect.addEventListener("change", function(e) {
                 currentData[side][idx].name = e.target.value || "Player";
-                currentData[side][idx].updatedAt = Date.now();
-                scheduleSync(true);
+                currentData[side][idx].u = nextTimestamp();
+                scheduleSync(DEBOUNCE_ACTION_MS, "選手変更");
               });
 
               agentSelect.addEventListener("change", function(e) {
                 currentData[side][idx].agent = e.target.value;
-                currentData[side][idx].updatedAt = Date.now();
-                scheduleSync(true);
+                currentData[side][idx].u = nextTimestamp();
+                scheduleSync(DEBOUNCE_ACTION_MS, "キャラ変更");
               });
 
               row.appendChild(playerSelect);
@@ -730,8 +1188,8 @@
                   numInput.value = p[stat];
                   numInput.addEventListener("input", function(e) {
                     currentData[side][idx][stat] = parseInt(e.target.value, 10) || 0;
-                    currentData[side][idx].updatedAt = Date.now();
-                    scheduleSync(false);
+                    currentData[side][idx].u = nextTimestamp();
+                    scheduleSync(DEBOUNCE_INPUT_MS, "スコア入力 (" + stat.toUpperCase() + ")");
                   });
 
                   numInputs[stat] = numInput;
@@ -806,10 +1264,25 @@
       }
     }
 
+    function triggerForceSync() {
+      var ts = nextTimestamp();
+      currentData.teamUpdatedAt = ts;
+      var sides = ["left", "right"];
+      for (var s = 0; s < sides.length; s++) {
+        for (var i = 0; i < 5; i++) {
+          currentData[sides[s]][i].u = ts;
+        }
+      }
+      scheduleSync(0, "強制同期");
+    }
+
+    // ==========================================
+    // 8. 起動処理
+    // ==========================================
     renderOverlay(currentData);
-    startNtfyListener();
 
     if (!isObsMode) {
+      initMonitorUi();
       refreshTeamDropdowns();
       buildEditorsOnce();
 
@@ -818,88 +1291,97 @@
 
       teamSelectLeft.addEventListener("change", function(e) {
         currentData.leftTeam = e.target.value;
-        currentData.teamUpdatedAt = Date.now();
+        currentData.teamUpdatedAt = nextTimestamp();
         refreshPlayerDropdowns();
-        scheduleSync(true);
+        scheduleSync(DEBOUNCE_ACTION_MS, "左チーム選択");
       });
 
       teamSelectRight.addEventListener("change", function(e) {
         currentData.rightTeam = e.target.value;
-        currentData.teamUpdatedAt = Date.now();
+        currentData.teamUpdatedAt = nextTimestamp();
         refreshPlayerDropdowns();
-        scheduleSync(true);
+        scheduleSync(DEBOUNCE_ACTION_MS, "右チーム選択");
       });
 
       document.getElementById("apply-team-left").addEventListener("click", function() {
         applySelectedTeamMembers("left");
       });
-
       document.getElementById("apply-team-right").addEventListener("click", function() {
         applySelectedTeamMembers("right");
       });
 
+      // 初期スプレッドシートIDを決定して読込
       var sheetInput = document.getElementById("sheet-url-input");
-      var savedSheet = "";
-      try { savedSheet = localStorage.getItem(SHEET_URL_KEY) || ""; } catch (e) {}
-      var initialSheetUrl = savedSheet || DEFAULT_SHEET_URL;
-      if (initialSheetUrl) {
-        sheetInput.value = initialSheetUrl;
-        loadSheetData(initialSheetUrl, false);
+      var savedSheetId = "";
+      var savedSheetGid = "0";
+      try {
+        savedSheetId = localStorage.getItem(SHEET_ID_KEY) || "";
+        savedSheetGid = localStorage.getItem(SHEET_GID_KEY) || "0";
+      } catch (e) {}
+
+      var initialUrl = savedSheetId
+        ? buildEditUrlFromId(savedSheetId, savedSheetGid)
+        : DEFAULT_SHEET_URL;
+
+      var initInfo = extractSheetInfo(initialUrl);
+      currentSheetId = initInfo.sheetId;
+      currentSheetGid = initInfo.sheetGid;
+
+      if (initialUrl) {
+        sheetInput.value = initialUrl;
+        loadSheetData(initialUrl, false);
       }
 
       document.getElementById("reload-sheet-btn").addEventListener("click", function() {
         loadSheetData(sheetInput.value, true);
       });
 
+      document.getElementById("mon-force-sync-btn").addEventListener("click", triggerForceSync);
+      document.getElementById("mon-reconnect-btn").addEventListener("click", manualReconnect);
+
       document.getElementById("copy-obs-url-btn").addEventListener("click", function() {
         var obsUrl = getObsUrl();
         copyTextToClipboard(obsUrl)
           .then(function() {
             setStatus("OBS用URLをコピーしました: " + obsUrl);
+            addMonitorLog("info", "OBS用URLをコピー");
           })
           .catch(function() {
             setStatus("コピー失敗。URL: " + obsUrl);
           });
       });
 
-      document.getElementById("force-sync-btn").addEventListener("click", function() {
-        var now = Date.now();
-        currentData.teamUpdatedAt = now;
-        var sides = ["left", "right"];
-        for (var s = 0; s < sides.length; s++) {
-          for (var i = 0; i < 5; i++) {
-            currentData[sides[s]][i].updatedAt = now;
-          }
-        }
-        scheduleSync(true);
-      });
-
       document.getElementById("reset-kda-btn").addEventListener("click", function() {
-        var now = Date.now();
+        var ts = nextTimestamp();
         var sides = ["left", "right"];
         for (var s = 0; s < sides.length; s++) {
           for (var i = 0; i < 5; i++) {
             currentData[sides[s]][i].k = 0;
             currentData[sides[s]][i].d = 0;
             currentData[sides[s]][i].a = 0;
-            currentData[sides[s]][i].updatedAt = now;
+            currentData[sides[s]][i].u = ts;
           }
         }
         syncEditorValues(true);
-        scheduleSync(true);
+        scheduleSync(DEBOUNCE_ACTION_MS, "K/D/Aリセット");
       });
 
       document.getElementById("reset-all-btn").addEventListener("click", function() {
         if (!window.confirm("チーム選択・選手名・キャラ・K/D/Aをすべて初期状態にリセットしますか？")) {
           return;
         }
-        var now = Date.now();
-        currentData = makeDefaultData(now);
+        var ts = nextTimestamp();
+        currentData = makeDefaultData(ts);
         refreshTeamDropdowns();
         syncEditorValues(true);
-        scheduleSync(true);
+        scheduleSync(DEBOUNCE_ACTION_MS, "全リセット");
       });
     }
+
+    // 起動時に24h履歴復元 → 完了後にSSE購読を開始
+    pollLatestState().then(function() {
+      connectSse();
+    });
   </script>
 </body>
 </html>
