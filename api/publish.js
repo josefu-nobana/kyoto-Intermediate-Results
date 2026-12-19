@@ -1,6 +1,6 @@
 // api/publish.js (Vercel Serverless Function)
 // index.html と同じトピックURLを設定してください
-const NTFY_TOPIC_URL = "https://ntfy.sh/josefu_val_overlay_2026_secret_score";
+const NTFY_TOPIC_URL = "https://ntfy.sh/josefu_val_overlay_2026_secret_middle";
 const MAX_PAYLOAD_BYTES = 4096;
 
 module.exports = async function handler(req, res) {
